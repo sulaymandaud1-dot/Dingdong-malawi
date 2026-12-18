@@ -3805,7 +3805,7 @@
             />
           )}
 
-          {showTour && tourRole && (
+          {showTour && tourRole && !showAuth && !showResetPassword && !selectedProperty && !checkoutTarget && (
             <QuickTourSpotlight
               role={tourRole}
               step={tourStep}
@@ -5331,6 +5331,7 @@
             <BookingsList bookings={bookings} onOpenPass={onOpenPass} onReviewBooking={onReviewBooking} onCancelBooking={onCancelBooking} onDeleteBooking={onDeleteBooking} />
           </div>
 
+          <AccountEmailCard authUser={authUser} darkMode={darkMode} pushNotif={pushNotif} />
           <AppearanceCard darkMode={darkMode} setDarkMode={setDarkMode} />
         </div>
       );
@@ -5928,9 +5929,16 @@
         }
       };
 
+      const [forgotSent, setForgotSent] = useState(false);
+
       const handleForgotPassword = async () => {
-        if (!email.trim()) {
-          pushNotif('Enter your email', 'Type your email address first, then tap Forgot password.', 'info');
+        if (mode !== 'forgot') {
+          setForgotSent(false);
+          setMode('forgot');
+          return;
+        }
+        if (!email.trim() || !email.includes('@')) {
+          pushNotif('Enter a valid email', 'Type the email linked to your DingDong account.', 'info');
           return;
         }
         setBusy(true);
@@ -5941,7 +5949,10 @@
         resetTurnstile();
         setBusy(false);
         if (error) pushNotif('Reset failed', error.message, 'error');
-        else pushNotif('Reset link sent', 'Check your email inbox to set a new password.', 'success', true);
+        else {
+          setForgotSent(true);
+          pushNotif('Reset link sent', 'Check your email inbox (and Spam) to set a new password.', 'success', true);
+        }
       };
 
       const emailDomains = ['gmail.com', 'yahoo.com', 'outlook.com', 'icloud.com'];
@@ -6017,6 +6028,10 @@
 
       const submit = async (e) => {
         e.preventDefault();
+        if (mode === 'forgot') {
+          await handleForgotPassword();
+          return;
+        }
         if (mode === 'register') {
           if (pwScore < 3 || password.length < 8) {
             pushNotif('Use a stronger password', 'Include 8+ characters with uppercase, numbers, or symbols.', 'error');
@@ -6092,7 +6107,7 @@
               <div className="flex items-center justify-between text-xs font-semibold">
                 <span className="opacity-85">DingDong Malawi</span>
                 <div className="flex items-center gap-3">
-                  <button type="button" onClick={() => setMode(mode === 'login' ? 'register' : 'login')} className="font-bold hover:opacity-75 dd-spring">
+                  <button type="button" onClick={() => { setForgotSent(false); setMode(mode === 'login' ? 'register' : 'login'); }} className="font-bold hover:opacity-75 dd-spring">
                     {mode === 'login' ? 'Sign up' : 'Log in'}
                   </button>
                   <button type="button" onClick={onClose} aria-label="Close" className="w-7 h-7 rounded-full bg-black/[0.06] dark:bg-white/10 flex items-center justify-center">
@@ -6102,7 +6117,7 @@
               </div>
 
               <div className="flex items-center justify-between gap-2">
-                <h3 className="font-display text-3xl font-extrabold tracking-tight">{mode === 'login' ? 'Log in' : 'Sign up'}</h3>
+                <h3 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight">{mode === 'forgot' ? 'Reset password' : (mode === 'login' ? 'Log in' : 'Sign up')}</h3>
                 <span className="px-2.5 py-1 rounded-full bg-[#10B981]/15 text-[#10B981] text-[10px] font-extrabold uppercase tracking-wider">
                   Verified Auth
                 </span>
@@ -6203,6 +6218,15 @@
                   )}
                 </div>
 
+                {mode === 'forgot' && (
+                  <p className="text-xs opacity-80 leading-relaxed px-1">
+                    {forgotSent
+                      ? 'Reset link sent! Open your email inbox (check Spam too) and tap Reset Password to choose a new password.'
+                      : 'Enter the email address for your DingDong account and we will send you a password reset link.'}
+                  </p>
+                )}
+
+                {mode !== 'forgot' && (
                 <div className="space-y-1.5">
                   <div className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl border ${darkMode ? 'bg-white/[0.07] border-white/10' : 'bg-white/65 border-black/[0.06]'}`}>
                     <Icon name="key" className="w-4 h-4 opacity-50 shrink-0" />
@@ -6260,13 +6284,14 @@
                         type="button"
                         disabled={busy}
                         onClick={handleForgotPassword}
-                        className="text-[11px] font-bold text-[#804A8A] dark:text-[#F8D299] hover:underline"
+                        className="text-[11px] font-extrabold text-[#5B167A] dark:text-[#FCD34D] hover:underline"
                       >
                         Forgot password?
                       </button>
                     </div>
                   )}
                 </div>
+                )}
 
                 {mode === 'register' && (
                   <div className="space-y-1">
@@ -6348,18 +6373,131 @@
                 <div ref={turnstileRef} className="w-full" />
               </div>
 
-              <div className="flex items-center justify-between pt-1">
-                <p className="text-[11px] opacity-80 leading-snug max-w-[185px]">Verified homes & movers across Lilongwe, Blantyre, Zomba & Mzuzu.</p>
-                <button disabled={busy} aria-label="Submit" className={`w-14 h-10 rounded-full flex items-center justify-center shadow-lg active:scale-90 dd-spring ${darkMode ? 'dd-amber-grad text-[#1A0426]' : 'bg-[#1A0426] text-white'}`}>
-                  {busy ? <span className="text-xs font-bold">...</span> : <Icon name="arrow" className="w-5 h-5" />}
-                </button>
-              </div>
+              {mode === 'forgot' ? (
+                <div className="space-y-2.5 pt-1">
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className={`w-full py-3 rounded-2xl text-sm font-extrabold shadow-lg active:scale-95 dd-spring ${darkMode ? 'dd-amber-grad text-[#1A0426]' : 'dd-plum-grad text-white'}`}
+                  >
+                    {busy ? 'Sending link...' : (forgotSent ? 'Resend Reset Link' : 'Send Reset Link')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setForgotSent(false); setMode('login'); }}
+                    className="w-full py-2 text-xs font-bold opacity-75 hover:opacity-100"
+                  >
+                    &larr; Back to Log in
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between pt-1">
+                    <p className="text-[11px] opacity-80 leading-snug max-w-[185px]">Verified homes &amp; movers across Lilongwe, Blantyre, Zomba &amp; Mzuzu.</p>
+                    <button disabled={busy} aria-label="Submit" className={`w-14 h-10 rounded-full flex items-center justify-center shadow-lg active:scale-90 dd-spring ${darkMode ? 'dd-amber-grad text-[#1A0426]' : 'bg-[#1A0426] text-white'}`}>
+                      {busy ? <span className="text-xs font-bold">...</span> : <Icon name="arrow" className="w-5 h-5" />}
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-3 pt-1">
+                    <div className={`h-px flex-1 ${darkMode ? 'bg-white/15' : 'bg-black/10'}`} />
+                    <span className="text-[10px] font-bold uppercase tracking-wider opacity-60">or</span>
+                    <div className={`h-px flex-1 ${darkMode ? 'bg-white/15' : 'bg-black/10'}`} />
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handleGoogle}
+                    className={`w-full py-2.5 px-4 rounded-2xl border flex items-center justify-center gap-2.5 text-xs font-extrabold shadow-sm active:scale-[0.98] dd-spring ${darkMode ? 'bg-white text-[#1F2937] border-white/20 hover:bg-white/90' : 'bg-white text-[#1F2937] border-black/10 hover:bg-gray-50'}`}
+                  >
+                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                      <path fill="#4285F4" d="M23.49 12.27c0-.82-.07-1.64-.21-2.44H12v4.62h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.09 3.56-5.17 3.56-8.8z"/>
+                      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.13 0-5.78-2.11-6.73-4.96H1.27v3.11A12 12 0 0 0 12 24z"/>
+                      <path fill="#FBBC05" d="M5.27 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.37-2.28V6.61H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.39l4-3.11z"/>
+                      <path fill="#EA4335" d="M12 4.77c1.76 0 3.34.6 4.58 1.79l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.61l4 3.11C6.22 6.88 8.87 4.77 12 4.77z"/>
+                    </svg>
+                    <span>Continue with Google</span>
+                  </button>
+                </>
+              )}
             </form>
           </div>
         </div>
       );
     }
 
+
+
+    function AccountEmailCard({ authUser, darkMode, pushNotif }) {
+      const [open, setOpen] = useState(false);
+      const [newEmail, setNewEmail] = useState('');
+      const [busy, setBusy] = useState(false);
+
+      if (!authUser) return null;
+
+      const handleChangeEmail = async (e) => {
+        e.preventDefault();
+        const trimmed = newEmail.trim().toLowerCase();
+        if (!trimmed || !trimmed.includes('@')) {
+          pushNotif('Invalid email', 'Enter a valid new email address.', 'error');
+          return;
+        }
+        if (trimmed === (authUser.email || '').toLowerCase()) {
+          pushNotif('Same email', 'That is already your current email address.', 'info');
+          return;
+        }
+        setBusy(true);
+        try {
+          const { error } = await sb.auth.updateUser({ email: trimmed });
+          if (error) throw error;
+          pushNotif('Confirmation sent', 'Check both your old and new email inboxes to confirm the change.', 'success', true);
+          setNewEmail('');
+          setOpen(false);
+        } catch (err) {
+          pushNotif('Update failed', err.message || 'Could not update email right now.', 'error');
+        } finally {
+          setBusy(false);
+        }
+      };
+
+      return (
+        <div className="dd-surface rounded-3xl p-4 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-xs font-extrabold">Account Email</div>
+              <div className="text-[11px] dd-muted truncate">{authUser.email}</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOpen((v) => !v)}
+              className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold shrink-0 dd-spring ${open ? 'bg-black/10 dark:bg-white/15' : 'dd-plum-grad text-white'}`}
+            >
+              {open ? 'Cancel' : 'Change Email'}
+            </button>
+          </div>
+          {open && (
+            <form onSubmit={handleChangeEmail} className="space-y-2.5 pt-1">
+              <input
+                type="email"
+                required
+                placeholder="new-email@example.com"
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl dd-input text-sm"
+              />
+              <button
+                type="submit"
+                disabled={busy}
+                className={`w-full py-2.5 rounded-xl text-xs font-extrabold ${darkMode ? 'dd-amber-grad text-[#1A0426]' : 'dd-plum-grad text-white'}`}
+              >
+                {busy ? 'Sending confirmation...' : 'Send Confirmation Link'}
+              </button>
+            </form>
+          )}
+        </div>
+      );
+    }
 
     function ResetPasswordModal({ darkMode, onClose, pushNotif }) {
       const [newPass, setNewPass] = useState('');
@@ -6534,11 +6672,16 @@
         : { top: '50%', left: '50%', transform: 'translate(-50%, -50%)' };
 
       return (
-        <div className="fixed inset-0 z-[90] pointer-events-auto">
-          {/* Dark backdrop with real cutout spotlight around target element */}
+        <div
+          className="fixed inset-0 z-[90]"
+          onClick={onClose}
+          role="dialog"
+          aria-modal="true"
+          style={{ pointerEvents: 'auto' }}
+        >
+          {/* Real click-catcher backdrop so tapping anywhere outside closes the tour cleanly */}
           {rect ? (
             <div
-              onClick={onClose}
               style={{
                 position: 'fixed',
                 top: `${rect.top}px`,
@@ -6546,48 +6689,59 @@
                 width: `${rect.width}px`,
                 height: `${rect.height}px`,
                 borderRadius: '18px',
-                border: '1.5px solid rgba(147,197,253,0.9)',
-                boxShadow: '0 0 0 9999px rgba(8,4,14,0.68), 0 0 24px rgba(147,197,253,0.35)',
-                transition: 'all 0.32s cubic-bezier(0.22,1,0.36,1)',
+                border: '2px solid rgba(252,211,77,0.95)',
+                boxShadow: '0 0 0 9999px rgba(8,4,14,0.74), 0 0 28px rgba(245,158,81,0.45)',
+                transition: 'all 0.28s cubic-bezier(0.22,1,0.36,1)',
                 pointerEvents: 'none'
               }}
             />
           ) : (
-            <div onClick={onClose} className="fixed inset-0 bg-[#08040E]/68 backdrop-blur-[2px]" />
+            <div
+              className="fixed inset-0"
+              style={{ backgroundColor: 'rgba(8,4,14,0.74)', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)' }}
+            />
           )}
 
-          {/* Frosted glowing tooltip card */}
+          {/* Solid, high-contrast frosted card so text is always crisp and readable */}
           <div
-            style={cardStyle}
-            className="fixed w-[calc(100%-32px)] max-w-sm rounded-3xl bg-[#161320]/96 border border-white/15 p-5 text-white shadow-2xl overflow-hidden transition-all duration-300"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              ...cardStyle,
+              background: 'rgba(20, 12, 32, 0.97)',
+              border: '1.5px solid rgba(255, 255, 255, 0.22)',
+              backdropFilter: 'blur(18px)',
+              WebkitBackdropFilter: 'blur(18px)',
+              boxShadow: '0 24px 60px rgba(0,0,0,0.65)'
+            }}
+            className="fixed w-[calc(100%-32px)] max-w-sm rounded-3xl p-5 text-white overflow-hidden transition-all duration-300"
           >
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-r from-[#8B5CF6]/40 via-[#F59E51]/40 to-[#10B981]/40 blur-xl" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-r from-[#8B5CF6]/30 via-[#F59E51]/30 to-[#10B981]/30 blur-xl" />
             <div className="relative z-10 flex items-center justify-between gap-2 mb-2.5">
               <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded-md border border-[#93C5FD]/50 bg-[#93C5FD]/10 text-[#93C5FD] text-[10px] font-extrabold tracking-wider">
+                <span className="px-2 py-0.5 rounded-md border border-[#FCD34D]/60 bg-[#F59E51]/20 text-[#FCD34D] text-[10px] font-extrabold tracking-wider">
                   {cur.tag}
                 </span>
-                <span className="text-[11px] font-semibold text-white/55">
-                  Quick Tour · {step + 1} of {steps.length}
+                <span className="text-[11px] font-bold text-white/75">
+                  {step + 1} of {steps.length}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close tour"
-                className="w-7 h-7 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/10"
+                aria-label="Skip tour"
+                className="px-2.5 py-1 rounded-full text-[11px] font-bold text-white/80 hover:text-white bg-white/10 hover:bg-white/20"
               >
-                <Icon name="close" className="w-3.5 h-3.5" />
+                Skip
               </button>
             </div>
-            <h4 className="relative z-10 font-display text-[15px] font-extrabold leading-snug">{cur.title}</h4>
-            <p className="relative z-10 text-xs text-white/75 mt-1 leading-relaxed">{cur.body}</p>
+            <h4 className="relative z-10 font-display text-[16px] font-extrabold leading-snug text-white">{cur.title}</h4>
+            <p className="relative z-10 text-[12.5px] text-white/90 mt-1.5 leading-relaxed">{cur.body}</p>
             <div className="relative z-10 mt-5 flex items-center justify-between">
               <div className="flex gap-1.5">
                 {steps.map((_, i) => (
                   <span
                     key={i}
-                    className={`h-1.5 rounded-full transition-all duration-200 ${i === step ? 'w-4 bg-white' : 'w-1.5 bg-white/25'}`}
+                    className={`h-1.5 rounded-full transition-all duration-200 ${i === step ? 'w-5 bg-[#FCD34D]' : 'w-1.5 bg-white/30'}`}
                   />
                 ))}
               </div>
@@ -6596,7 +6750,7 @@
                   <button
                     type="button"
                     onClick={() => setStep((s) => s - 1)}
-                    className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold"
+                    className="px-3.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold text-white"
                   >
                     Back
                   </button>
@@ -7070,28 +7224,10 @@
     // =========================================================================
     function CheckoutModal({ target, config, authUser, darkMode, onClose, onRequireAuth, onSuccess, pushNotif }) {
       const todayStr = new Date().toISOString().split('T')[0];
-      const [step, setStep] = useState(1);
       const [scheduledDate, setScheduledDate] = useState(todayStr);
       const [distanceKm, setDistanceKm] = useState(12);
-      const [paymentMethod, setPaymentMethod] = useState('Airtel Money');
-      const [payChanguChannel, setPayChanguChannel] = useState('Visa / Mastercard');
-      const [cardHolder, setCardHolder] = useState('');
-      const [cardNumber, setCardNumber] = useState('');
-      const [cardExpiry, setCardExpiry] = useState('');
-      const [cardCvv, setCardCvv] = useState('');
-      const [bankName, setBankName] = useState('National Bank of Malawi');
       const [payerDigits, setPayerDigits] = useState('');
-      const [txRef, setTxRef] = useState('');
-      const [otpInput, setOtpInput] = useState('');
-      const [attested, setAttested] = useState(false);
-      const [securityCode] = useState(() => {
-        if (window.crypto && window.crypto.getRandomValues) {
-          const arr = new Uint32Array(1);
-          window.crypto.getRandomValues(arr);
-          return String(1000 + (arr[0] % 9000));
-        }
-        return String(Math.floor(1000 + Math.random() * 9000));
-      });
+      const [note, setNote] = useState('');
       const [bookingRef] = useState(() => genRef());
       const [busy, setBusy] = useState(false);
 
@@ -7101,6 +7237,8 @@
       const amountMwk = target.type === 'viewing'
         ? getViewingFee(target.item)
         : moveBase + extraTenKmBlocks * moveStep;
+      const isFree = amountMwk <= 0;
+      const isViewing = target.type === 'viewing';
 
       const handlePhoneInput = (raw) => {
         let d = raw.replace(/\D/g, '');
@@ -7109,345 +7247,131 @@
         setPayerDigits(d.slice(0, 9));
       };
 
-      const handleCardNum = (raw) => {
-        const d = raw.replace(/\D/g, '').slice(0, 16);
-        setCardNumber(d.replace(/(.{4})/g, '$1 ').trim());
-      };
-
-      const handleExpiry = (raw) => {
-        const d = raw.replace(/\D/g, '').slice(0, 4);
-        setCardExpiry(d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d);
-      };
-
-      const providerMeta = {
-        'Airtel Money': {
-          name: 'Airtel Money',
-          tagline: 'Online Smartphone PIN Push (099 / 098)',
-          bannerClass: 'bg-gradient-to-r from-[#DC2626] to-[#991B1B] text-white',
-          ringClass: 'border-[#DC2626] bg-[#DC2626]/12 text-[#B91C1C] dark:text-[#FCA5A5]',
-          btnClass: 'bg-[#DC2626] text-white hover:bg-[#B91C1C]',
-          pillClass: 'bg-white/20 text-white',
-          onlineGuide: 'Online auto-push activates once the payment gateway is connected on dingdongmw.online. For now, submit your request below and confirm payment directly with the landlord/mover.',
-          sampleRef: 'AM261217.0110.B4821'
-        },
-        'TNM Mpamba': {
-          name: 'TNM Mpamba',
-          tagline: 'Online Smartphone PIN Push (088 / 089)',
-          bannerClass: 'bg-gradient-to-r from-[#059669] to-[#065F46] text-white',
-          ringClass: 'border-[#059669] bg-[#059669]/12 text-[#047857] dark:text-[#6EE7B7]',
-          btnClass: 'bg-[#059669] text-white hover:bg-[#047857]',
-          pillClass: 'bg-white/20 text-white',
-          onlineGuide: 'Online auto-push activates once the payment gateway is connected on dingdongmw.online. For now, submit your request below and confirm payment directly with the landlord/mover.',
-          sampleRef: 'MP261217.0110.A1234'
-        },
-        'PayChangu': {
-          name: 'PayChangu',
-          tagline: 'Warm Amber · Visa, Mastercard & Malawi Banks',
-          bannerClass: 'bg-gradient-to-r from-[#EA580C] via-[#D97706] to-[#B45309] text-white',
-          ringClass: 'border-[#D97706] bg-[#F59E0B]/20 text-[#9A3412] dark:text-[#FDBA74]',
-          btnClass: 'bg-gradient-to-r from-[#EA580C] to-[#D97706] text-white hover:opacity-95',
-          pillClass: 'bg-[#1A0426]/25 text-white',
-          onlineGuide: 'Authorize your PayChangu online card/bank payment and enter your PayChangu transaction reference below.',
-          sampleRef: 'PC-MW-908412'
-        }
-      };
-      const pm = providerMeta[paymentMethod];
-
-      const isCardFlow = paymentMethod === 'PayChangu' && payChanguChannel === 'Visa / Mastercard';
-
-      const goStep2 = (e) => {
-        e.preventDefault();
-        if (!authUser) { onRequireAuth(); return; }
-        if (scheduledDate < todayStr) {
-          pushNotif('Invalid date', 'Please choose today or a future date.', 'error');
-          return;
-        }
-        if (isCardFlow) {
-          const digits = cardNumber.replace(/\D/g, '');
-          if (!cardHolder.trim() || digits.length < 13 || cardExpiry.length < 5 || cardCvv.length < 3) {
-            pushNotif('Incomplete Card Details', 'Enter cardholder name, valid card number, MM/YY expiry, and CVV.', 'error');
-            return;
-          }
-        } else if (payerDigits.length !== 9) {
-          pushNotif('Invalid Malawi number', 'Enter your 9-digit +265 phone number.', 'error');
-          return;
-        }
-        setStep(2);
-      };
-
       const submit = async (e) => {
         e.preventDefault();
-        if (!authUser) { onRequireAuth(); return; }
-        const cleanRef = txRef.trim().toUpperCase();
-        if (cleanRef.length < 6 || !/^[A-Z0-9._-]+$/.test(cleanRef)) {
-          pushNotif('Invalid Transaction ID', 'Enter a valid 6+ character receipt reference (letters/numbers).', 'error');
+        if (!authUser) {
+          onRequireAuth();
           return;
         }
-        if (otpInput.trim() !== securityCode) {
-          pushNotif('2-Step Code Mismatch', `Type the exact 4-digit security code (${securityCode}).`, 'error');
-          return;
-        }
-        if (!attested) {
-          pushNotif('Confirmation required', 'Tick the payment verification checkbox to proceed.', 'error');
+        if (payerDigits.length > 0 && payerDigits.length !== 9) {
+          pushNotif('Check phone number', 'Enter 9 Malawi digits (e.g. 999123456) or leave it blank.', 'error');
           return;
         }
         setBusy(true);
-        const cardDigits = cardNumber.replace(/\D/g, '');
-        const payDetail = isCardFlow
-          ? `PayChangu Card •••• ${cardDigits.slice(-4)} · Ref ${cleanRef}`
-          : paymentMethod === 'PayChangu'
-            ? `PayChangu (${payChanguChannel} · ${bankName} · +265${payerDigits} · Ref ${cleanRef})`
-            : `${paymentMethod} (+265${payerDigits} · Ref ${cleanRef})`;
+        const phoneTag = payerDigits.length === 9 ? ` · +265${payerDigits}` : '';
+        const noteTag = note.trim() ? ` · ${note.trim().slice(0, 60)}` : '';
+        const summary = `Direct Contact Request${phoneTag}${noteTag}`;
+
         const payload = {
           user_id: authUser.id,
           ref_code: bookingRef,
           booking_type: target.type,
-          title: target.type === 'viewing' ? target.item.title : target.item.company_name,
+          title: isViewing ? target.item.title : target.item.company_name,
           amount_mwk: amountMwk,
           scheduled_date: scheduledDate,
-          payment_method: payDetail,
+          payment_method: summary,
           status: 'pending_verification'
         };
         const { error } = await sb.from('bookings').insert(payload);
         setBusy(false);
-        if (error) pushNotif('Booking failed', error.message, 'error');
+        if (error) pushNotif('Request failed', error.message, 'error');
         else onSuccess(payload);
       };
 
       return (
-        <div className="fixed inset-0 z-50 bg-[#0D0417]/70 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-          <form onSubmit={step === 1 ? goStep2 : submit} className="dd-surface rounded-t-[28px] sm:rounded-[28px] max-w-sm w-full overflow-hidden dd-sheet text-sm shadow-2xl">
-            <div className={`p-5 flex justify-between items-start gap-2 transition-colors duration-300 ${pm.bannerClass}`}>
+        <div className="fixed inset-0 z-50 bg-[#0D0417]/75 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+          <form onSubmit={submit} className="dd-surface rounded-t-[28px] sm:rounded-[28px] max-w-sm w-full overflow-hidden dd-sheet text-sm shadow-2xl">
+            <div className="p-5 flex justify-between items-start gap-2 dd-plum-grad text-white">
               <div>
-                <div className="flex items-center gap-2">
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${pm.pillClass}`}>
-                    Step {step} of 2
-                  </span>
-                  <span className="text-[11px] font-bold opacity-95">{pm.name}</span>
-                </div>
-                <h3 className="font-display text-xl font-extrabold mt-1">{step === 1 ? 'Online Checkout' : '2-Step Verification'}</h3>
-                <p className="text-[11px] opacity-90 truncate max-w-[230px]">{target.type === 'viewing' ? target.item.title : target.item.company_name}</p>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-white/20 text-white">
+                  {isViewing ? 'Direct Inquiry' : 'Move Inquiry'}
+                </span>
+                <h3 className="font-display text-xl font-extrabold mt-1">
+                  {isViewing ? 'Contact Landlord' : 'Contact Mover'}
+                </h3>
+                <p className="text-[11px] opacity-90 truncate max-w-[230px]">
+                  {isViewing ? target.item.title : target.item.company_name}
+                </p>
               </div>
-              <button type="button" onClick={onClose} className="w-8 h-8 rounded-full bg-white/20 text-white flex items-center justify-center shrink-0"><Icon name="close" className="w-4 h-4" /></button>
+              <button type="button" onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-full bg-white/20 text-white flex items-center justify-center shrink-0">
+                <Icon name="close" className="w-4 h-4" />
+              </button>
             </div>
 
             <div className="p-5 space-y-3.5">
-              <DingDongProgressBar
-                label="Booking Progress"
-                accent={paymentMethod === 'Airtel Money' ? 'red' : paymentMethod === 'TNM Mpamba' ? 'emerald' : 'amber'}
-                steps={[
-                  {
-                    label: 'Details',
-                    done: step === 2 || (isCardFlow
-                      ? (cardHolder.trim().length >= 2 && cardNumber.replace(/\D/g, '').length >= 13 && cardExpiry.length >= 5 && cardCvv.length >= 3)
-                      : payerDigits.length === 9)
-                  },
-                  {
-                    label: 'Online Ref',
-                    done: step === 2 && txRef.trim().length >= 6
-                  },
-                  {
-                    label: '2-Step Verify',
-                    done: step === 2 && otpInput.trim() === securityCode && attested
-                  }
-                ]}
-              />
-              {step === 1 ? (
-                <>
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase opacity-65 mb-1">Scheduled Date</label>
-                    <input type="date" required min={todayStr} value={scheduledDate} onChange={(e) => setScheduledDate(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl dd-input" />
-                  </div>
-                  {target.type === 'move' && (
-                    <SmoothRangeMeter
-                      label="Move Distance"
-                      min={2}
-                      max={200}
-                      valueMin={2}
-                      valueMax={distanceKm}
-                      singleMode={true}
-                      onChangeSingle={setDistanceKm}
-                      formattedValue={`${distanceKm} km`}
-                      darkMode={darkMode}
-                    />
-                  )}
-                  <div className="space-y-1.5">
-                    <div className="text-[10px] font-bold uppercase opacity-65">Choose Payment Gateway</div>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {['Airtel Money', 'TNM Mpamba', 'PayChangu'].map((id) => {
-                        const active = paymentMethod === id;
-                        return (
-                          <button
-                            key={id}
-                            type="button"
-                            onClick={() => setPaymentMethod(id)}
-                            className={`py-2.5 px-1.5 rounded-xl text-[11px] font-extrabold border-2 dd-spring ${
-                              active ? providerMeta[id].ringClass : 'dd-surface-alt border-transparent opacity-75'
-                            }`}
-                          >
-                            {id}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <div className="text-[11px] opacity-75 px-1">{pm.tagline}</div>
-                  </div>
-                  {paymentMethod === 'PayChangu' && (
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {['Visa / Mastercard', 'NB / FDH Bank', 'Mobile Money'].map((ch) => (
-                        <button
-                          key={ch}
-                          type="button"
-                          onClick={() => setPayChanguChannel(ch)}
-                          className={`py-1.5 px-1 rounded-lg text-[10px] font-bold border dd-spring ${
-                            payChanguChannel === ch ? 'bg-[#D97706] text-white border-[#D97706]' : 'dd-surface-alt border-black/10 dark:border-white/10 opacity-75'
-                          }`}
-                        >
-                          {ch}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+              <div>
+                <label className="block text-[10px] font-bold uppercase opacity-65 mb-1">Preferred Date</label>
+                <input type="date" required min={todayStr} value={scheduledDate} onChange={(e) => setScheduledDate(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl dd-input" />
+              </div>
 
-                  {isCardFlow ? (
-                    <div className="p-3.5 rounded-2xl dd-surface-soft space-y-2.5 border border-[#D97706]/30">
-                      <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider opacity-75">
-                        <span>Debit / Credit Card</span>
-                        <span className="px-2 py-0.5 rounded bg-[#D97706]/20 text-[#B45309] dark:text-[#FDBA74]">VISA • MC</span>
-                      </div>
-                      <input
-                        required
-                        placeholder="Cardholder Name"
-                        value={cardHolder}
-                        onChange={(e) => setCardHolder(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl dd-input text-xs"
-                      />
-                      <input
-                        required
-                        inputMode="numeric"
-                        placeholder="Card Number (•••• •••• •••• ••••)"
-                        value={cardNumber}
-                        onChange={(e) => handleCardNum(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl dd-input font-mono text-xs tracking-wider"
-                      />
-                      <div className="grid grid-cols-2 gap-2">
-                        <input
-                          required
-                          inputMode="numeric"
-                          placeholder="MM/YY"
-                          value={cardExpiry}
-                          onChange={(e) => handleExpiry(e.target.value)}
-                          className="px-3 py-2 rounded-xl dd-input font-mono text-xs text-center"
-                        />
-                        <input
-                          required
-                          type="password"
-                          inputMode="numeric"
-                          maxLength={4}
-                          placeholder="CVV"
-                          value={cardCvv}
-                          onChange={(e) => setCardCvv(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                          className="px-3 py-2 rounded-xl dd-input font-mono text-xs text-center"
-                        />
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      {paymentMethod === 'PayChangu' && payChanguChannel === 'NB / FDH Bank' && (
-                        <select value={bankName} onChange={(e) => setBankName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl dd-input text-xs font-semibold">
-                          <option>National Bank of Malawi</option>
-                          <option>FDH Bank</option>
-                          <option>Standard Bank Malawi</option>
-                          <option>NBS Bank</option>
-                          <option>Ecobank Malawi</option>
-                        </select>
-                      )}
-                      <div>
-                        <label className="block text-[10px] font-bold uppercase opacity-65 mb-1">Online Smartphone Number (+265)</label>
-                        <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl dd-input">
-                          <span className="text-xs font-extrabold opacity-75">+265</span>
-                          <input
-                            required
-                            type="tel"
-                            inputMode="numeric"
-                            placeholder={paymentMethod === 'TNM Mpamba' ? '888 123 456' : '999 123 456'}
-                            value={payerDigits}
-                            onChange={(e) => handlePhoneInput(e.target.value)}
-                            className="w-full bg-transparent outline-none text-sm"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="p-3.5 rounded-2xl dd-surface-soft space-y-1">
-                    <div className="flex justify-between items-center">
-                      <span className="text-xs opacity-65">Total Due</span>
-                      <span className="font-display font-extrabold text-lg">{formatMWK(amountMwk)}</span>
-                    </div>
-                    {target.type === 'move' && (
-                      <div className="text-[10px] opacity-65">
-                        First 20 km ({formatMWK(moveBase)}) {extraTenKmBlocks > 0 ? `+ ${extraTenKmBlocks} × 10km (${formatMWK(extraTenKmBlocks * moveStep)})` : '(within 20 km flat rate)'}
-                      </div>
-                    )}
-                  </div>
-                  <button className={`w-full py-3.5 rounded-full font-extrabold active:scale-95 dd-spring flex items-center justify-center gap-2 shadow-lg ${pm.btnClass}`}>
-                    <span>{isCardFlow ? 'Continue to Card 2-Step Verify' : 'Send Online Prompt →'}</span>
-                  </button>
-                </>
-              ) : (
-                <>
-                  <div className="p-3.5 rounded-2xl dd-surface-soft space-y-1.5 text-xs">
-                    <div className="flex justify-between"><span className="opacity-65">Booking Ref</span><span className="font-extrabold font-mono">{bookingRef}</span></div>
-                    <div className="flex justify-between"><span className="opacity-65">Gateway</span><span className="font-bold">{paymentMethod}{paymentMethod === 'PayChangu' ? ` (${payChanguChannel})` : ''}</span></div>
-                    <div className="flex justify-between">
-                      <span className="opacity-65">{isCardFlow ? 'Card' : 'Phone'}</span>
-                      <span className="font-bold">{isCardFlow ? `•••• ${cardNumber.replace(/\D/g, '').slice(-4)}` : `+265${payerDigits}`}</span>
-                    </div>
-                    <div className="flex justify-between"><span className="opacity-65">Amount</span><span className="font-extrabold">{formatMWK(amountMwk)}</span></div>
-                  </div>
-                  <div className="p-3 rounded-xl dd-surface-alt text-[11px] leading-relaxed">
-                    <strong>Online Verification:</strong> {pm.onlineGuide}
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase opacity-65 mb-1">1. {paymentMethod} Online Reference ID</label>
-                    <input
-                      required
-                      placeholder={`e.g. ${pm.sampleRef}`}
-                      value={txRef}
-                      onChange={(e) => setTxRef(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl dd-input font-mono text-xs uppercase"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase opacity-80 mb-1">
-                      2. Enter 2-Step Security Code:{' '}
-                      <span className="inline-block px-2.5 py-0.5 rounded-md bg-[#1A0426] text-[#F8D299] font-mono text-xs font-extrabold tracking-widest shadow-sm">
-                        {securityCode}
-                      </span>
-                    </label>
-                    <input
-                      required
-                      inputMode="numeric"
-                      maxLength={4}
-                      placeholder="Type 4-digit code shown above"
-                      value={otpInput}
-                      onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                      className="w-full px-3.5 py-2.5 rounded-xl dd-input font-mono tracking-widest text-center text-base font-bold"
-                    />
-                  </div>
-                  <label className="flex items-start gap-2 text-[11px] opacity-85 cursor-pointer">
-                    <input type="checkbox" checked={attested} onChange={(e) => setAttested(e.target.checked)} className="mt-0.5" />
-                    <span>I confirm I completed this online payment and the Reference ID above is genuine.</span>
-                  </label>
-                  <div className="flex gap-2">
-                    <button type="button" onClick={() => setStep(1)} className="px-4 py-3 rounded-full dd-surface-alt text-xs font-bold">Back</button>
-                    <button disabled={busy} className={`flex-1 py-3 rounded-full font-extrabold active:scale-95 dd-spring shadow-lg ${pm.btnClass}`}>
-                      {busy ? 'Verifying...' : 'Verify & Submit'}
-                    </button>
-                  </div>
-                </>
+              {!isViewing && (
+                <SmoothRangeMeter
+                  label="Estimated Move Distance"
+                  min={2}
+                  max={200}
+                  valueMin={2}
+                  valueMax={distanceKm}
+                  singleMode={true}
+                  onChangeSingle={setDistanceKm}
+                  formattedValue={`${distanceKm} km`}
+                  darkMode={darkMode}
+                />
               )}
+
+              <div>
+                <label className="block text-[10px] font-bold uppercase opacity-65 mb-1">Your Phone Number (Optional, +265)</label>
+                <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl dd-input">
+                  <span className="text-xs font-extrabold opacity-75">+265</span>
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    placeholder="999 123 456"
+                    value={payerDigits}
+                    onChange={(e) => handlePhoneInput(e.target.value)}
+                    className="w-full bg-transparent outline-none text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold uppercase opacity-65 mb-1">Short Message (Optional)</label>
+                <input
+                  type="text"
+                  maxLength={100}
+                  placeholder={isViewing ? 'e.g. Available Saturday morning' : 'e.g. Moving a 2-bedroom house'}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl dd-input text-xs"
+                />
+              </div>
+
+              <div className="p-3.5 rounded-2xl dd-surface-soft space-y-1">
+                <div className="flex justify-between items-center">
+                  <span className="text-xs opacity-65">{isFree ? 'Viewing Fee' : 'Quoted Rate'}</span>
+                  <span className="font-display font-extrabold text-lg">{isFree ? 'FREE' : formatMWK(amountMwk)}</span>
+                </div>
+                <div className="flex justify-between items-center text-[10px] opacity-65">
+                  <span>Request Ref</span>
+                  <span className="font-mono font-bold">{bookingRef}</span>
+                </div>
+                {!isViewing && (
+                  <div className="text-[10px] opacity-65 pt-0.5">
+                    First 20 km ({formatMWK(moveBase)}) {extraTenKmBlocks > 0 ? `+ ${extraTenKmBlocks} × 10km (${formatMWK(extraTenKmBlocks * moveStep)})` : '(flat rate)'}
+                  </div>
+                )}
+              </div>
+
+              <p className="text-[11px] opacity-75 text-center leading-snug px-1">
+                No payment is taken in the app. You'll arrange everything directly with the {isViewing ? 'landlord' : 'mover'}.
+              </p>
+
+              <button
+                type="submit"
+                disabled={busy}
+                className={`w-full py-3.5 rounded-full font-extrabold active:scale-95 dd-spring shadow-lg ${darkMode ? 'dd-amber-grad text-[#1A0426]' : 'dd-plum-grad text-white'}`}
+              >
+                {busy ? 'Sending...' : (isViewing ? 'Send Request to Landlord' : 'Send Request to Mover')}
+              </button>
             </div>
           </form>
         </div>
