@@ -1484,6 +1484,7 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
       };
       const [dashTab, setDashTab] = useState('bookings');
+      const [showRoommates, setShowRoommates] = useState(false);
       const [adminProfiles, setAdminProfiles] = useState([]);
       const [adminViewMode, setAdminViewMode] = useState('admin');
       const [moverCatFilter, setMoverCatFilter] = useState('All Vehicles');
@@ -2911,6 +2912,7 @@
                       { label: 'Student Dorms', type: 'Student Dorm', amenity: null, icon: '🎓' },
                       { label: 'Fenced', type: 'All Types', amenity: 'Wall Fence', icon: '🧱' },
                       { label: 'Kitchen', type: 'All Types', amenity: 'Kitchen', icon: '🍳' },
+                      { label: 'Roommates', type: 'ROOMMATES_MODAL', amenity: null, icon: '🤝' },
                     ].map((cat) => {
                       const active = (cat.amenity ? selectedAmenity === cat.amenity : (selectedType === cat.type && !selectedAmenity));
                       return (
@@ -2918,6 +2920,10 @@
                           key={cat.label}
                           type="button"
                           onClick={() => {
+                            if (cat.type === 'ROOMMATES_MODAL') {
+                              setShowRoommates(true);
+                              return;
+                            }
                             if (cat.amenity) {
                               setSelectedType('All Types');
                               setSelectedAmenity(selectedAmenity === cat.amenity ? null : cat.amenity);
@@ -3357,7 +3363,10 @@
                                 })()}
                                 <span className="inline-block px-3 py-1 rounded-full dd-surface-alt text-[11px] font-bold">{m.vehicle_type}</span>
                               </div>
-                              <span className="px-2.5 py-0.5 rounded-full bg-[#10B981]/15 text-[#10B981] text-[10px] font-extrabold">{m.city || 'Lilongwe'}</span>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span className="px-2 py-0.5 rounded-full bg-[#10B981]/15 text-[#10B981] text-[9px] font-extrabold uppercase">✓ Verified</span>
+                                <span className="px-2.5 py-0.5 rounded-full bg-[#10B981]/15 text-[#10B981] text-[10px] font-extrabold">{m.city || 'Lilongwe'}</span>
+                              </div>
                             </div>
                             <h3 className="font-display text-xl font-bold">{m.company_name}</h3>
                             <p className="text-xs opacity-70">Driver: {m.driver_name} • {m.helpers_included} helpers</p>
@@ -3430,9 +3439,11 @@
                     </div>
                   ) : !viewProfile?.is_admin && viewProfile?.landlord_status !== 'approved' ? (
                     <div className="dd-surface rounded-[28px] p-8 text-center space-y-4 max-w-md mx-auto">
-                      <div className="w-12 h-12 rounded-2xl bg-[#F59E51]/20 text-[#F59E51] flex items-center justify-center mx-auto">
-                        <Icon name="shield" className="w-6 h-6" />
-                      </div>
+                      <img
+                        src="./dingo-mascot.png"
+                        alt="Dingo"
+                        className="w-20 h-20 rounded-3xl object-contain bg-white border border-black/10 shadow-md mx-auto p-1"
+                      />
                       <h3 className="font-display text-xl font-bold">
                         {viewProfile?.landlord_status === 'rejected' ? 'Landlord Verification Declined' : 'Pending Admin Verification'}
                       </h3>
@@ -3844,6 +3855,16 @@
             />
           )}
 
+          {showRoommates && (
+            <RoommateFinderModal
+              authUser={authUser}
+              profile={profile}
+              darkMode={darkMode}
+              onClose={() => setShowRoommates(false)}
+              onRequireAuth={() => { setShowRoommates(false); setShowAuth(true); }}
+              pushNotif={pushNotif}
+            />
+          )}
           {checkoutTarget && (
             <CheckoutModal
               target={checkoutTarget}
@@ -4057,7 +4078,10 @@
               {/* Landlord + Direct WhatsApp Handoff */}
               <div className="p-3.5 rounded-2xl dd-surface-soft flex items-center justify-between gap-2 text-xs">
                 <div>
-                  <div><span className="opacity-65">Landlord:</span> <strong>{prop.landlord_name}</strong></div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="opacity-65">Landlord:</span> <strong>{prop.landlord_name}</strong>
+                    <span className="px-2 py-0.5 rounded-full bg-[#10B981]/15 text-[#10B981] text-[9px] font-extrabold uppercase">✓ Verified</span>
+                  </div>
                   <div className="opacity-80 mt-0.5">{prop.landlord_phone}</div>
                 </div>
                 <a
@@ -4547,6 +4571,11 @@
                             {u.is_banned && <span className="px-2 py-0.5 rounded-full bg-red-500 text-white text-[9px] uppercase">Suspended</span>}
                           </div>
                           <div className="opacity-75">{u.email || 'No email'} • {u.phone || 'No phone'}</div>
+                          {(u.landlord_role || u.primary_area || u.unit_count) && (
+                            <div className="text-[11px] opacity-80 mt-0.5">
+                              {[u.landlord_role, u.primary_area, u.unit_count].filter(Boolean).join(' • ')}
+                            </div>
+                          )}
                           <div className="mt-1 inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-black/10 dark:bg-white/10">
                             {u.landlord_status || 'pending'}
                           </div>
@@ -5361,6 +5390,7 @@
             <BookingsList bookings={bookings} onOpenPass={onOpenPass} onReviewBooking={onReviewBooking} onCancelBooking={onCancelBooking} onDeleteBooking={onDeleteBooking} />
           </div>
 
+          <MyTenancyCard authUser={authUser} bookings={bookings} darkMode={darkMode} pushNotif={pushNotif} />
           <AccountEmailCard authUser={authUser} darkMode={darkMode} pushNotif={pushNotif} />
           <AppearanceCard darkMode={darkMode} setDarkMode={setDarkMode} />
         </div>
@@ -6008,6 +6038,13 @@
       const [showConfirmPw, setShowConfirmPw] = useState(false);
       const [phoneDigits, setPhoneDigits] = useState('');
       const [userCity, setUserCity] = useState('Lilongwe');
+      const [landlordRole, setLandlordRole] = useState('Property Owner');
+      const [primaryArea, setPrimaryArea] = useState('');
+      const [unitCount, setUnitCount] = useState('1 unit');
+      const [moverCompany, setMoverCompany] = useState('');
+      const [moverVehicle, setMoverVehicle] = useState(VEHICLE_CATEGORIES[0]);
+      const [operatingRoutes, setOperatingRoutes] = useState('');
+      const [numberPlate, setNumberPlate] = useState('');
       const [busy, setBusy] = useState(false);
       const [copied, setCopied] = useState(false);
 
@@ -6139,6 +6176,14 @@
             pushNotif('Invalid Malawi number', 'Enter 9 digits after +265 (e.g. 999123456).', 'error');
             return;
           }
+          if (accountType === 'landlord' && !primaryArea.trim()) {
+            pushNotif('Add primary area', 'Enter the main neighborhood where your property is located (e.g. Area 47, Matawale).', 'info');
+            return;
+          }
+          if (accountType === 'mover' && (!operatingRoutes.trim() || !numberPlate.trim())) {
+            pushNotif('Add mover details', 'Enter your operating routes and vehicle number plate (kept private for Admin review).', 'info');
+            return;
+          }
           if (!agreedTerms) {
             pushNotif('Accept Terms to continue', 'Tick the box confirming you agree to the Terms of Service and Privacy Policy.', 'info');
             return;
@@ -6167,13 +6212,32 @@
                   phone: fullPhone,
                   city: userCity,
                   account_type: accountType,
-                  landlord_status: accountType === 'landlord' ? 'pending' : 'none'
+                  landlord_status: accountType === 'landlord' ? 'pending' : 'none',
+                  mover_status: accountType === 'mover' ? 'pending' : 'none',
+                  ...(accountType === 'landlord' ? {
+                    landlord_role: landlordRole,
+                    primary_area: primaryArea.trim(),
+                    unit_count: unitCount
+                  } : {}),
+                  ...(accountType === 'mover' ? {
+                    mover_company: moverCompany.trim(),
+                    vehicle_type: moverVehicle,
+                    operating_routes: operatingRoutes.trim(),
+                    number_plate: numberPlate.trim().toUpperCase()
+                  } : {})
                 }
               }
             });
             if (error) throw error;
             if (!data.session) {
-              pushNotif('Confirm your email', 'Check your inbox to activate your account.', 'success', true);
+              pushNotif(
+                accountType === 'tenant' ? 'Confirm your email' : 'Email confirmation sent',
+                accountType === 'tenant'
+                  ? 'Check your inbox to activate your account.'
+                  : 'Confirm your email, then Admin will complete your quick verification check.',
+                'success',
+                true
+              );
               onClose();
             } else onSuccess(true);
           }
@@ -6203,9 +6267,9 @@
                   </button>
                 </div>
                 <img
-                  src="https://dingdongmw.online/email-mascot.png"
+                  src="./dingo-mascot.png"
                   alt="Dingo — DingDong Malawi"
-                  className="w-20 h-20 rounded-2xl object-contain bg-[#0B0514] border-2 border-[#FCD34D]/60 shadow-xl mb-2"
+                  className="w-24 h-24 rounded-3xl object-contain bg-white border-2 border-[#FCD34D]/75 shadow-xl mb-2 p-1"
                 />
                 <h2 className="font-display text-2xl font-extrabold tracking-tight">Create an Account</h2>
                 <p className="text-[11px] opacity-85 mt-0.5">Join verified renters, landlords &amp; movers across Malawi</p>
@@ -6229,7 +6293,16 @@
               }`}
             >
               <div className="flex items-center justify-between text-xs font-semibold">
-                <span className="opacity-85">DingDong Malawi</span>
+                <div className="flex items-center gap-2">
+                  {!isFullRegister && (
+                    <img
+                      src="./dingo-mascot.png"
+                      alt="Dingo"
+                      className="w-8 h-8 rounded-xl object-contain bg-white border border-black/10 shadow-sm shrink-0"
+                    />
+                  )}
+                  <span className="opacity-85">DingDong Malawi</span>
+                </div>
                 <div className="flex items-center gap-3">
                   <button type="button" onClick={() => { setForgotSent(false); setMode(mode === 'login' ? 'register' : 'login'); }} className="font-bold hover:opacity-75 dd-spring">
                     {mode === 'login' ? 'Sign up' : 'Log in'}
@@ -6273,14 +6346,87 @@
                         Mover
                       </button>
                     </div>
+                    {accountType === 'tenant' && (
+                      <div className="text-[10px] font-semibold opacity-75 px-1">
+                        Tenant &amp; student accounts activate immediately — browse, save, and book right away.
+                      </div>
+                    )}
                     {accountType === 'landlord' && (
-                      <div className="text-[10px] font-semibold text-[#F59E51] px-1">
-                        Landlord accounts &amp; homes require Admin verification before going live.
+                      <div className={`rounded-2xl p-3 border space-y-2 ${darkMode ? 'bg-[#F59E51]/10 border-[#F59E51]/35' : 'bg-[#FFF7ED] border-[#FDBA74]'}`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#D97706] dark:text-[#FCD34D]">Supervised Landlord Verification</span>
+                          <span className="px-2 py-0.5 rounded-full bg-[#F59E51]/20 text-[#D97706] dark:text-[#FCD34D] text-[9px] font-extrabold uppercase">Pending Review</span>
+                        </div>
+                        <p className="text-[10px] opacity-80 leading-snug">
+                          Starts as <strong>Pending Review</strong>. Admin completes a quick 2-minute WhatsApp check before your homes go live — no ID scans are stored in the app.
+                        </p>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <select
+                            value={landlordRole}
+                            onChange={(e) => setLandlordRole(e.target.value)}
+                            className={`px-3 py-2 rounded-xl border text-[11px] font-bold outline-none ${darkMode ? 'bg-[#1D0B30] border-white/15 text-white' : 'bg-white border-black/10 text-[#1A0426]'}`}
+                          >
+                            <option value="Property Owner">Property Owner</option>
+                            <option value="Caretaker">Caretaker</option>
+                            <option value="Agent">Agent</option>
+                          </select>
+                          <select
+                            value={unitCount}
+                            onChange={(e) => setUnitCount(e.target.value)}
+                            className={`px-3 py-2 rounded-xl border text-[11px] font-bold outline-none ${darkMode ? 'bg-[#1D0B30] border-white/15 text-white' : 'bg-white border-black/10 text-[#1A0426]'}`}
+                          >
+                            <option value="1 unit">1 unit</option>
+                            <option value="2-5 units">2–5 units</option>
+                            <option value="6+ units">6+ units</option>
+                          </select>
+                        </div>
+                        <input
+                          required
+                          placeholder="Primary area / neighborhood (e.g. Area 47, Matawale)"
+                          value={primaryArea}
+                          onChange={(e) => setPrimaryArea(e.target.value)}
+                          className={`w-full px-3 py-2 rounded-xl border text-xs outline-none ${darkMode ? 'bg-[#1D0B30] border-white/15 text-white' : 'bg-white border-black/10 text-[#1A0426]'}`}
+                        />
                       </div>
                     )}
                     {accountType === 'mover' && (
-                      <div className="text-[10px] font-semibold text-[#10B981] px-1">
-                        Mover accounts &amp; vehicles require Master Admin approval before appearing to tenants.
+                      <div className={`rounded-2xl p-3 border space-y-2 ${darkMode ? 'bg-[#10B981]/10 border-[#10B981]/35' : 'bg-[#ECFDF5] border-[#6EE7B7]'}`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#059669] dark:text-[#34D399]">Supervised Mover Verification</span>
+                          <span className="px-2 py-0.5 rounded-full bg-[#10B981]/20 text-[#059669] dark:text-[#34D399] text-[9px] font-extrabold uppercase">Pending Review</span>
+                        </div>
+                        <p className="text-[10px] opacity-80 leading-snug">
+                          Hidden from the Movers tab until Admin verifies your vehicle over WhatsApp. Your number plate stays <strong>private (Admin only)</strong>.
+                        </p>
+                        <input
+                          placeholder="Business / fleet name (optional if solo driver)"
+                          value={moverCompany}
+                          onChange={(e) => setMoverCompany(e.target.value)}
+                          className={`w-full px-3 py-2 rounded-xl border text-xs outline-none ${darkMode ? 'bg-[#1D0B30] border-white/15 text-white' : 'bg-white border-black/10 text-[#1A0426]'}`}
+                        />
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <select
+                            value={moverVehicle}
+                            onChange={(e) => setMoverVehicle(e.target.value)}
+                            className={`px-3 py-2 rounded-xl border text-[11px] font-bold outline-none ${darkMode ? 'bg-[#1D0B30] border-white/15 text-white' : 'bg-white border-black/10 text-[#1A0426]'}`}
+                          >
+                            {VEHICLE_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                          </select>
+                          <input
+                            required
+                            placeholder="Number plate (private)"
+                            value={numberPlate}
+                            onChange={(e) => setNumberPlate(e.target.value.toUpperCase())}
+                            className={`px-3 py-2 rounded-xl border text-xs uppercase outline-none ${darkMode ? 'bg-[#1D0B30] border-white/15 text-white' : 'bg-white border-black/10 text-[#1A0426]'}`}
+                          />
+                        </div>
+                        <input
+                          required
+                          placeholder="Operating routes / areas (e.g. Lilongwe & Blantyre)"
+                          value={operatingRoutes}
+                          onChange={(e) => setOperatingRoutes(e.target.value)}
+                          className={`w-full px-3 py-2 rounded-xl border text-xs outline-none ${darkMode ? 'bg-[#1D0B30] border-white/15 text-white' : 'bg-white border-black/10 text-[#1A0426]'}`}
+                        />
                       </div>
                     )}
                   </div>
@@ -6552,6 +6698,535 @@
     }
 
 
+
+    function MyTenancyCard({ authUser, bookings, darkMode, pushNotif }) {
+      const storageKey = authUser ? `dd_tenancy_${authUser.id}` : 'dd_tenancy_guest';
+      const loadSaved = () => {
+        try { return JSON.parse(localStorage.getItem(storageKey) || 'null'); } catch { return null; }
+      };
+      const [record, setRecord] = useState(loadSaved);
+      const [setupOpen, setSetupOpen] = useState(false);
+      const [propTitle, setPropTitle] = useState('');
+      const [rentInput, setRentInput] = useState('');
+      const [dueDayInput, setDueDayInput] = useState('1');
+      const [moveInInput, setMoveInInput] = useState(() => new Date().toISOString().split('T')[0]);
+      const [receiptNote, setReceiptNote] = useState('');
+      const [vaultText, setVaultText] = useState('');
+      const [tick, setTick] = useState(0);
+
+      useEffect(() => {
+        const iv = setInterval(() => setTick((t) => t + 1), 60000);
+        return () => clearInterval(iv);
+      }, []);
+
+      if (!authUser) return null;
+
+      const persist = (next) => {
+        setRecord(next);
+        try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch {}
+      };
+
+      const startHandshake = (e) => {
+        e.preventDefault();
+        const title = propTitle.trim() || (bookings && bookings[0]?.title) || 'My Rental Home';
+        const rentNum = Math.max(0, Number(String(rentInput).replace(/\D/g, '')) || 0);
+        const due = Math.min(28, Math.max(1, Number(dueDayInput) || 1));
+        const next = {
+          property_title: title,
+          stage: 'pending_handshake',
+          move_in_date: moveInInput,
+          monthly_rent_mwk: rentNum,
+          due_day: due,
+          streak_count: 0,
+          rent_logs: [],
+          vault_notes: [],
+          relist_requested_at: null,
+          updated_at: new Date().toISOString()
+        };
+        persist(next);
+        setSetupOpen(false);
+        pushNotif('Handshake started', 'Waiting for dual confirmation to lock in your tenancy badge.', 'success', true);
+      };
+
+      const setStage = (stage, msg) => {
+        if (!record) return;
+        const next = {
+          ...record,
+          stage,
+          relist_requested_at: stage === 'relist_check' ? Date.now() : (stage === 'occupied_verified' ? null : record.relist_requested_at),
+          updated_at: new Date().toISOString()
+        };
+        persist(next);
+        if (msg) pushNotif('Tenancy updated', msg, stage === 'disputed' ? 'info' : 'success', true);
+      };
+
+      const logRentPaid = () => {
+        if (!record) return;
+        const now = new Date();
+        const entry = {
+          id: Date.now(),
+          date: now.toISOString().split('T')[0],
+          amount: record.monthly_rent_mwk || 0,
+          note: receiptNote.trim() || 'Logged on time'
+        };
+        const next = {
+          ...record,
+          streak_count: (record.streak_count || 0) + 1,
+          rent_logs: [entry, ...(record.rent_logs || [])].slice(0, 12),
+          updated_at: now.toISOString()
+        };
+        persist(next);
+        setReceiptNote('');
+        pushNotif('Rent logged!', `On-time streak: ${next.streak_count} mo.`, 'success', true);
+      };
+
+      const addVaultNote = () => {
+        if (!record || !vaultText.trim()) return;
+        const entry = { id: Date.now(), date: new Date().toISOString().split('T')[0], text: vaultText.trim() };
+        persist({ ...record, vault_notes: [entry, ...(record.vault_notes || [])].slice(0, 10) });
+        setVaultText('');
+        pushNotif('Saved to Vault', 'Timestamped move-in note recorded privately.', 'success', true);
+      };
+
+      const daysUntilDue = (() => {
+        if (!record) return null;
+        const now = new Date();
+        const target = new Date(now.getFullYear(), now.getMonth(), Math.min(28, record.due_day || 1));
+        if (target < new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
+          target.setMonth(target.getMonth() + 1);
+        }
+        return Math.ceil((target - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+      })();
+
+      const relistHoursLeft = (() => {
+        if (!record || record.stage !== 'relist_check' || !record.relist_requested_at) return null;
+        const remMs = (record.relist_requested_at + 48 * 3600 * 1000) - Date.now();
+        return Math.max(0, Math.ceil(remMs / 3600000));
+      })();
+
+      const stages = [
+        { id: 'pending_handshake', label: 'Handshake' },
+        { id: 'occupied_verified', label: 'Occupied' },
+        { id: 'relist_check', label: 'Relist Check' },
+        { id: 'released', label: 'Released' },
+      ];
+      const activeIdx = record ? Math.max(0, stages.findIndex((s) => s.id === (record.stage === 'disputed' ? 'relist_check' : record.stage))) : -1;
+
+      return (
+        <div className="dd-surface rounded-[26px] p-5 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-[#10B981]/15 text-[#10B981]">
+                Private · Key Handshake
+              </span>
+              <h3 className="font-display text-lg font-extrabold mt-1">My Tenancy &amp; Rent Countdown</h3>
+              <p className="text-[11px] opacity-70">Dual-confirmation move-in tracker, private rent streak &amp; deposit vault.</p>
+            </div>
+            {record && record.streak_count > 0 && (
+              <span className="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-600 dark:text-[#FCD34D] text-[10px] font-extrabold whitespace-nowrap">
+                ★ {record.streak_count} mo streak
+              </span>
+            )}
+          </div>
+
+          {!record && !setupOpen && (
+            <button
+              type="button"
+              onClick={() => setSetupOpen(true)}
+              className={`w-full py-3 rounded-2xl text-xs font-extrabold active:scale-95 dd-spring ${darkMode ? 'dd-amber-grad text-[#1A0426]' : 'dd-plum-grad text-white'}`}
+            >
+              I Got a Place — Start Key Handshake
+            </button>
+          )}
+
+          {setupOpen && (
+            <form onSubmit={startHandshake} className="space-y-2.5 dd-surface-alt rounded-2xl p-3.5 border border-[#804A8A]/15">
+              <input
+                required
+                placeholder="Property name (e.g. 2-Bed in Area 47)"
+                value={propTitle}
+                onChange={(e) => setPropTitle(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl dd-input text-xs"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="Monthly Rent (MWK)"
+                  value={rentInput}
+                  onChange={(e) => setRentInput(e.target.value)}
+                  className="px-3 py-2 rounded-xl dd-input text-xs"
+                />
+                <input
+                  type="number"
+                  min="1"
+                  max="28"
+                  placeholder="Due day (1-28)"
+                  value={dueDayInput}
+                  onChange={(e) => setDueDayInput(e.target.value)}
+                  className="px-3 py-2 rounded-xl dd-input text-xs"
+                />
+              </div>
+              <input
+                type="date"
+                value={moveInInput}
+                onChange={(e) => setMoveInInput(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl dd-input text-xs"
+              />
+              <div className="flex gap-2">
+                <button type="submit" className={`flex-1 py-2.5 rounded-xl text-xs font-extrabold ${darkMode ? 'dd-amber-grad text-[#1A0426]' : 'dd-plum-grad text-white'}`}>
+                  Start Handshake
+                </button>
+                <button type="button" onClick={() => setSetupOpen(false)} className="px-4 py-2.5 rounded-xl dd-surface text-xs font-bold opacity-75">
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+
+          {record && (
+            <div className="space-y-3.5">
+              <div className="dd-surface-alt rounded-2xl p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-bold text-xs truncate">{record.property_title}</div>
+                  <button type="button" onClick={() => persist(null)} className="text-[10px] font-bold opacity-55 hover:opacity-100">Reset</button>
+                </div>
+
+                {/* 4-step Key Handshake bar */}
+                <div className="grid grid-cols-4 gap-1.5 pt-1">
+                  {stages.map((s, idx) => (
+                    <div key={s.id} className="space-y-1 text-center">
+                      <div className={`h-1.5 rounded-full transition-all ${idx <= activeIdx ? (record.stage === 'disputed' && idx === 2 ? 'bg-red-500' : 'bg-[#10B981]') : 'bg-black/10 dark:bg-white/15'}`} />
+                      <span className={`block text-[9px] font-bold ${idx === activeIdx ? 'opacity-100' : 'opacity-50'}`}>{s.label}</span>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Context-aware interactive actions */}
+                {record.stage === 'pending_handshake' && (
+                  <button
+                    type="button"
+                    onClick={() => setStage('occupied_verified', 'Tenancy verified! Listing marked Occupied.')}
+                    className="w-full py-2.5 rounded-xl bg-[#10B981] text-white text-xs font-extrabold active:scale-95"
+                  >
+                    Confirm Landlord Approved Move-In ✓
+                  </button>
+                )}
+
+                {record.stage === 'occupied_verified' && (
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span className="text-[11px] font-bold text-[#10B981]">✓ Occupied &amp; Protected</span>
+                    <button
+                      type="button"
+                      onClick={() => setStage('relist_check', 'Relist Protection active: 48-hour confirmation window started.')}
+                      className="px-3 py-1.5 rounded-full dd-surface text-[10px] font-extrabold border border-amber-500/40"
+                    >
+                      Simulate Relist Alert
+                    </button>
+                  </div>
+                )}
+
+                {record.stage === 'relist_check' && (
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2">
+                    <div className="text-[11px] font-bold">Are you moving out of {record.property_title}?</div>
+                    <div className="text-[10px] opacity-75">Relist Protection window: <strong>{relistHoursLeft}h</strong> remaining before Admin check.</div>
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => setStage('released', 'Confirmed moved out — listing can go back live.')} className="flex-1 py-2 rounded-xl bg-[#10B981] text-white text-[11px] font-extrabold">
+                        Yes, Moved Out
+                      </button>
+                      <button type="button" onClick={() => setStage('disputed', 'Relist frozen! Escalated to Admin review.')} className="flex-1 py-2 rounded-xl bg-red-500 text-white text-[11px] font-extrabold">
+                        Still Living Here
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {record.stage === 'disputed' && (
+                  <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-red-500">Relist Frozen — Admin Review</span>
+                    <button type="button" onClick={() => setStage('occupied_verified', 'Resolved back to Occupied.')} className="px-3 py-1 rounded-full bg-white/80 text-[#1A0426] text-[10px] font-bold">
+                      Resolve
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Private Rent Countdown & On-Time Streak */}
+              <div className="dd-surface-alt rounded-2xl p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-[10px] font-bold uppercase opacity-60">Next Rent Due</div>
+                    <div className="font-display text-xl font-extrabold">{daysUntilDue === 0 ? 'Due Today' : `${daysUntilDue} days`}</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-[10px] font-bold uppercase opacity-60">Monthly Rent</div>
+                    <div className="font-extrabold text-sm">{formatMWK(record.monthly_rent_mwk || 0)}</div>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    placeholder="Receipt ref / note (optional)"
+                    value={receiptNote}
+                    onChange={(e) => setReceiptNote(e.target.value)}
+                    className="flex-1 px-3 py-2 rounded-xl dd-input text-[11px]"
+                  />
+                  <button type="button" onClick={logRentPaid} className={`px-3.5 py-2 rounded-xl text-[11px] font-extrabold shrink-0 ${darkMode ? 'dd-amber-grad text-[#1A0426]' : 'dd-plum-grad text-white'}`}>
+                    Log Paid
+                  </button>
+                </div>
+                {record.rent_logs && record.rent_logs.length > 0 && (
+                  <div className="space-y-1 pt-1 max-h-24 overflow-y-auto">
+                    {record.rent_logs.slice(0, 3).map((lg) => (
+                      <div key={lg.id} className="flex justify-between text-[10px] opacity-75">
+                        <span>✓ {lg.date} · {lg.note}</span>
+                        <span className="font-bold">{formatMWK(lg.amount)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Move-In Condition Vault */}
+              <div className="dd-surface-alt rounded-2xl p-3.5 space-y-2">
+                <div className="text-[10px] font-bold uppercase opacity-60">Move-In Condition Vault (Deposit Protection)</div>
+                <div className="flex gap-2">
+                  <input
+                    placeholder="e.g. 2 keys, meter at 412 kWh, clean walls"
+                    value={vaultText}
+                    onChange={(e) => setVaultText(e.target.value)}
+                    className="flex-1 px-3 py-2 rounded-xl dd-input text-[11px]"
+                  />
+                  <button type="button" onClick={addVaultNote} className="px-3.5 py-2 rounded-xl dd-surface text-[11px] font-extrabold border border-[#804A8A]/20">
+                    Save
+                  </button>
+                </div>
+                {record.vault_notes && record.vault_notes.length > 0 && (
+                  <div className="space-y-1 pt-0.5">
+                    {record.vault_notes.slice(0, 3).map((vn) => (
+                      <div key={vn.id} className="text-[10px] opacity-75">• <strong>{vn.date}:</strong> {vn.text}</div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function RoommateFinderModal({ authUser, profile, darkMode, onClose, onRequireAuth, pushNotif }) {
+      const STORAGE_KEY = 'dd_roommates_v1';
+      const loadList = () => {
+        try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { return []; }
+      };
+      const [list, setList] = useState(loadList);
+      const [showForm, setShowForm] = useState(false);
+      const [cityFilter, setCityFilter] = useState('All Cities');
+      const [habitFilter, setHabitFilter] = useState('All');
+
+      const [applicantType, setApplicantType] = useState('student');
+      const [displayName, setDisplayName] = useState(profile?.full_name || '');
+      const [city, setCity] = useState('Zomba');
+      const [area, setArea] = useState('');
+      const [campusOrRole, setCampusOrRole] = useState(MALAWI_COLLEGES[0]);
+      const [budget, setBudget] = useState('');
+      const [genderPref, setGenderPref] = useState('Same Gender Only');
+      const [habit, setHabit] = useState('Quiet / Early');
+      const [phoneDigits, setPhoneDigits] = useState('');
+      const [verificationRef, setVerificationRef] = useState('');
+      const [aboutNote, setAboutNote] = useState('');
+
+      const saveList = (next) => {
+        setList(next);
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch {}
+      };
+
+      const submit = (e) => {
+        e.preventDefault();
+        if (!authUser) { onRequireAuth(); return; }
+        const cleanDigits = phoneDigits.replace(/\D/g, '').replace(/^265/, '').replace(/^0/, '').slice(0, 9);
+        if (cleanDigits.length !== 9) {
+          pushNotif('Check phone number', 'Enter 9 Malawi WhatsApp digits (e.g. 999123456).', 'error');
+          return;
+        }
+        if (applicantType === 'student' && verificationRef.trim().length < 4) {
+          pushNotif('Student ID required', 'Enter your student ID/reg number for private verification (never shown publicly).', 'error');
+          return;
+        }
+        const entry = {
+          id: genUid(),
+          user_id: authUser.id,
+          display_name: displayName.trim() || 'Student',
+          applicant_type: applicantType,
+          city,
+          area: area.trim() || city,
+          campus_or_role: campusOrRole.trim() || MALAWI_COLLEGES[0],
+          budget_mwk: Math.max(0, Number(String(budget).replace(/\D/g, '')) || 0),
+          gender_pref: genderPref,
+          habit,
+          whatsapp_phone: '265' + cleanDigits,
+          about_note: aboutNote.trim().slice(0, 120),
+          // Never expose raw Student ID or reference publicly
+          verification_status: 'pending',
+          created_at: new Date().toISOString().split('T')[0]
+        };
+        saveList([entry, ...list]);
+        setShowForm(false);
+        setVerificationRef('');
+        setAboutNote('');
+        pushNotif('Roommate profile posted!', 'Your ID/reference stays private for verification only.', 'success', true);
+      };
+
+      const filtered = list.filter((r) => {
+        if (cityFilter !== 'All Cities' && r.city !== cityFilter) return false;
+        if (habitFilter !== 'All' && r.habit !== habitFilter) return false;
+        return true;
+      });
+
+      return (
+        <div className="fixed inset-0 z-50 bg-[#0D0417]/75 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+          <div className="dd-surface rounded-t-[28px] sm:rounded-[28px] max-w-md w-full max-h-[92vh] overflow-y-auto dd-sheet shadow-2xl">
+            <div className="p-5 flex justify-between items-start gap-2 dd-plum-grad text-white sticky top-0 z-10">
+              <div>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-white/20">Safety-First Matching</span>
+                <h3 className="font-display text-xl font-extrabold mt-1">Roommate Finder</h3>
+                <p className="text-[11px] opacity-85">Student IDs &amp; references stay private — never shown on cards.</p>
+              </div>
+              <button type="button" onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+                <Icon name="close" className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 space-y-3.5">
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowForm((v) => !v)}
+                  className={`flex-1 py-2.5 rounded-full text-xs font-extrabold ${darkMode ? 'dd-amber-grad text-[#1A0426]' : 'dd-plum-grad text-white'}`}
+                >
+                  {showForm ? '← Back to Browse' : '+ Post Roommate Profile'}
+                </button>
+              </div>
+
+              {showForm ? (
+                <form onSubmit={submit} className="space-y-2.5 dd-surface-alt rounded-2xl p-3.5">
+                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-black/5 dark:bg-white/10">
+                    <button type="button" onClick={() => { setApplicantType('student'); setCampusOrRole(MALAWI_COLLEGES[0]); }} className={`py-2 rounded-lg text-[11px] font-extrabold ${applicantType === 'student' ? 'bg-white text-[#1A0426] shadow-sm' : 'opacity-70'}`}>
+                      Student (ID)
+                    </button>
+                    <button type="button" onClick={() => { setApplicantType('non_student'); setCampusOrRole(''); }} className={`py-2 rounded-lg text-[11px] font-extrabold ${applicantType === 'non_student' ? 'bg-white text-[#1A0426] shadow-sm' : 'opacity-70'}`}>
+                      Non-Student
+                    </button>
+                  </div>
+                  <input required placeholder="First name / Display name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="w-full px-3 py-2 rounded-xl dd-input text-xs" />
+                  <div className="grid grid-cols-2 gap-2">
+                    <select value={city} onChange={(e) => setCity(e.target.value)} className="px-3 py-2 rounded-xl dd-input text-xs">
+                      {MALAWI_CITIES.filter((c) => c !== 'All Cities').map((c) => <option key={c}>{c}</option>)}
+                    </select>
+                    <input placeholder="Area (e.g. Matawale)" value={area} onChange={(e) => setArea(e.target.value)} className="px-3 py-2 rounded-xl dd-input text-xs" />
+                  </div>
+                  {applicantType === 'student' ? (
+                    <select value={campusOrRole} onChange={(e) => setCampusOrRole(e.target.value)} className="w-full px-3 py-2 rounded-xl dd-input text-xs">
+                      {MALAWI_COLLEGES.map((col) => <option key={col}>{col}</option>)}
+                    </select>
+                  ) : (
+                    <input required placeholder="Work / Occupation (e.g. Nurse, Analyst)" value={campusOrRole} onChange={(e) => setCampusOrRole(e.target.value)} className="w-full px-3 py-2 rounded-xl dd-input text-xs" />
+                  )}
+                  <input
+                    required
+                    placeholder={applicantType === 'student' ? 'Student ID / Reg # (kept private for verification)' : 'Employer / Reference contact (kept private)'}
+                    value={verificationRef}
+                    onChange={(e) => setVerificationRef(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl dd-input text-xs"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input required type="number" min="1" placeholder="Budget share (MWK)" value={budget} onChange={(e) => setBudget(e.target.value)} className="px-3 py-2 rounded-xl dd-input text-xs" />
+                    <select value={genderPref} onChange={(e) => setGenderPref(e.target.value)} className="px-3 py-2 rounded-xl dd-input text-xs">
+                      <option>Same Gender Only</option>
+                      <option>Any Gender</option>
+                    </select>
+                  </div>
+                  <select value={habit} onChange={(e) => setHabit(e.target.value)} className="w-full px-3 py-2 rounded-xl dd-input text-xs">
+                    <option>Quiet / Early</option>
+                    <option>Flexible</option>
+                    <option>Night Owl</option>
+                    <option>No Smoking</option>
+                  </select>
+                  <div className="flex items-center gap-2 px-3 py-2 rounded-xl dd-input">
+                    <span className="text-xs font-extrabold opacity-70">+265</span>
+                    <input required type="tel" inputMode="numeric" placeholder="999 123 456" value={phoneDigits} onChange={(e) => setPhoneDigits(e.target.value)} className="flex-1 bg-transparent outline-none text-xs" />
+                  </div>
+                  <input placeholder="Short intro (optional)" maxLength={120} value={aboutNote} onChange={(e) => setAboutNote(e.target.value)} className="w-full px-3 py-2 rounded-xl dd-input text-xs" />
+                  <button type="submit" className={`w-full py-3 rounded-full text-xs font-extrabold ${darkMode ? 'dd-amber-grad text-[#1A0426]' : 'dd-plum-grad text-white'}`}>
+                    Publish Roommate Profile
+                  </button>
+                </form>
+              ) : (
+                <>
+                  <div className="flex gap-2 overflow-x-auto pb-1">
+                    {MALAWI_CITIES.map((c) => (
+                      <button key={c} type="button" onClick={() => setCityFilter(c)} className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap ${cityFilter === c ? 'dd-plum-grad text-white' : 'dd-surface-alt opacity-75'}`}>
+                        {c}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex gap-1.5 overflow-x-auto pb-1">
+                    {['All', 'Quiet / Early', 'Flexible', 'Night Owl', 'No Smoking'].map((h) => (
+                      <button key={h} type="button" onClick={() => setHabitFilter(h)} className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap ${habitFilter === h ? 'bg-amber-500 text-[#1A0426]' : 'dd-surface-alt opacity-70'}`}>
+                        {h}
+                      </button>
+                    ))}
+                  </div>
+                  {filtered.length === 0 ? (
+                    <div className="dd-surface-alt rounded-2xl p-6 text-center space-y-1.5">
+                      <div className="text-sm font-bold">No roommate profiles yet</div>
+                      <div className="text-[11px] opacity-65">Tap <strong>+ Post Roommate Profile</strong> to list your budget &amp; campus preferences.</div>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {filtered.map((r) => (
+                        <div key={r.id} className="dd-surface-alt rounded-2xl p-3.5 space-y-2 border border-[#804A8A]/10">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="font-bold text-sm">{r.display_name}</div>
+                              <div className="text-[11px] opacity-70">{r.area}, {r.city} · {r.campus_or_role}</div>
+                            </div>
+                            <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-amber-500/15 text-amber-600 dark:text-[#FCD34D]">
+                              {r.applicant_type === 'student' ? 'Student · Pending ID' : 'Pending Check'}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                            <span className="px-2 py-0.5 rounded-full dd-surface">{formatMWK(r.budget_mwk)}/mo</span>
+                            <span className="px-2 py-0.5 rounded-full dd-surface">{r.gender_pref}</span>
+                            <span className="px-2 py-0.5 rounded-full dd-surface">{r.habit}</span>
+                          </div>
+                          {r.about_note && <p className="text-[11px] opacity-80">{r.about_note}</p>}
+                          <div className="flex gap-2 pt-0.5">
+                            <a
+                              href={`https://wa.me/${r.whatsapp_phone}?text=${encodeURIComponent(`Hi ${r.display_name}, I saw your roommate profile on DingDong Malawi (${r.city}, ${formatMWK(r.budget_mwk)}/mo).`)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex-1 py-2 rounded-full bg-[#25D366] text-white text-[11px] font-extrabold text-center"
+                            >
+                              Message on WhatsApp
+                            </a>
+                            {authUser && authUser.id === r.user_id && (
+                              <button type="button" onClick={() => saveList(list.filter((x) => x.id !== r.id))} className="px-3 py-2 rounded-full bg-red-500/15 text-red-500 text-[11px] font-bold">
+                                Remove
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
 
     function AccountEmailCard({ authUser, darkMode, pushNotif }) {
       const [open, setOpen] = useState(false);

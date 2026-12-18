@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dingdong-mw-v31';
+const CACHE_NAME = 'dingdong-mw-v33';
 const CDN_CACHE = 'dingdong-cdn-v1';
 const APP_SHELL = [
   './',
@@ -7,7 +7,8 @@ const APP_SHELL = [
   './icon-192.png',
   './icon-512.png',
   './icon-monochrome-512.png',
-  './badge-96.png'
+  './badge-96.png',
+  './dingo-mascot.png'
 ];
 const CDN_HOSTS = [
   'cdn.tailwindcss.com',
