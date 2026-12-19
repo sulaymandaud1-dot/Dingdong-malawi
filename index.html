@@ -2344,6 +2344,7 @@
 
       const [showAuth, setShowAuth] = useState(false);
       const [showAccountMenu, setShowAccountMenu] = useState(false);
+      const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
       const [authMode, setAuthMode] = useState('login');
       const [selectedProperty, setSelectedProperty] = useState(null);
       const [expandingId, setExpandingId] = useState(null);
@@ -2476,13 +2477,13 @@
       const hasAnyOverlay = Boolean(
         reviewBooking || activePass || showInstallModal || showLegalModal || showRoommates ||
         editingProperty || selectedProperty || peekProp || showAuth || showResetPassword ||
-        showAccountMenu, showBinModal
+        showAccountMenu, showBinModal, showLogoutConfirm
       );
       hasOpenOverlayRef.current = hasAnyOverlay;
       backStateRef.current = {
         reviewBooking, activePass, showInstallModal, showLegalModal, showRoommates,
         editingProperty, selectedProperty, peekProp, showAuth, showResetPassword,
-        showAccountMenu, showBinModal, activeTab
+        showAccountMenu, showBinModal, showLogoutConfirm, activeTab
       };
 
       // Capture scroll Y whenever a listing modal opens on Discover
@@ -2512,6 +2513,7 @@
           if (st.peekProp) { setPeekProp(null); return true; }
           if (st.showAuth) { setShowAuth(false); return true; }
           if (st.showResetPassword) { setShowResetPassword(false); return true; }
+          if (st.showLogoutConfirm) { setShowLogoutConfirm(false); return true; }
           if (st.showBinModal) { setShowBinModal(false); return true; }
           if (st.showAccountMenu) { setShowAccountMenu(false); return true; }
 
@@ -2996,7 +2998,12 @@
         });
       }, [liveProperties, selectedCity, selectedType, selectedCollege, budgetRange, showSavedOnly, favorites, hiddenIds, selectedAmenities, searchQuery, activeSearchRoom, sortBy]);
 
-      const handleLogout = async () => {
+      const handleLogout = () => {
+        setShowAccountMenu(false);
+        setShowLogoutConfirm(true);
+      };
+      const confirmLogout = async () => {
+        setShowLogoutConfirm(false);
         try { await sb.auth.signOut(); } catch {}
         setAuthUser(null);
         setProfile(null);
@@ -4497,6 +4504,50 @@
           )}
 
           {/* BIN / HIDDEN LISTINGS SHEET (Local, Zero SQL) */}
+          {/* LOGOUT CONFIRMATION MODAL */}
+          {showLogoutConfirm && (
+            <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm" onClick={() => setShowLogoutConfirm(false)}>
+              <div className="relative w-full max-w-xs dd-surface rounded-[28px] p-6 text-center space-y-4 shadow-2xl border border-[#804A8A]/20 dd-sheet" onClick={(e) => e.stopPropagation()}>
+                <button
+                  type="button"
+                  onClick={() => setShowLogoutConfirm(false)}
+                  aria-label="Cancel logout"
+                  className="absolute top-3.5 right-3.5 w-8 h-8 rounded-full dd-surface-alt flex items-center justify-center text-xs font-bold"
+                >
+                  ✕
+                </button>
+                <img
+                  src="./dingo-mascot.png"
+                  onError={(e) => { e.currentTarget.src = './icon-192.png'; }}
+                  alt="Dingo"
+                  className="w-20 h-20 mx-auto object-contain rounded-2xl"
+                />
+                <div className="space-y-1.5">
+                  <h3 className="font-display text-lg font-extrabold">Are you logging out?</h3>
+                  <p className="text-xs opacity-70 leading-relaxed">
+                    You can always log back in at any time.
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowLogoutConfirm(false)}
+                    className="py-2.5 rounded-full border border-black/15 dark:border-white/20 text-xs font-bold active:scale-95 dd-spring"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={confirmLogout}
+                    className="py-2.5 rounded-full bg-[#1A0426] dark:bg-white text-white dark:text-[#1A0426] text-xs font-extrabold active:scale-95 dd-spring"
+                  >
+                    Log out
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {showBinModal && (
             <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm" onClick={() => setShowBinModal(false)}>
               <div className="w-full max-w-md dd-surface rounded-t-[28px] sm:rounded-[28px] p-5 space-y-3.5 max-h-[80vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
