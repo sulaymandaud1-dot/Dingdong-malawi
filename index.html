@@ -6074,6 +6074,7 @@
       const [captchaToken, setCaptchaToken] = useState('');
       const [captchaState, setCaptchaState] = useState('loading'); // loading | ready | expired | error
       const [authError, setAuthError] = useState('');
+      const [pwError, setPwError] = useState(false);
       const [authInfo, setAuthInfo] = useState('');
       const [agreedTerms, setAgreedTerms] = useState(false);
       const turnstileRef = useRef(null);
@@ -6338,7 +6339,8 @@
             });
             if (error) {
               if (/invalid login credentials/i.test(error.message || '')) {
-                throw new Error('Wrong email or password. If you signed up with Google, tap "Continue with Google" or use "Forgot password?".');
+                setPwError(true);
+                throw new Error('Incorrect password. Tap the password field to clear & retry, or use "Forgot password?".');
               }
               throw error;
             }
@@ -6644,8 +6646,12 @@
 
                 {mode !== 'forgot' && (
                 <div className="space-y-1.5">
-                  <div className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl border ${darkMode ? 'bg-white/[0.07] border-white/10' : 'bg-white/65 border-black/[0.06]'}`}>
-                    <Icon name="key" className="w-4 h-4 opacity-50 shrink-0" />
+                  <div className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl border transition-colors ${
+                    pwError
+                      ? 'border-red-500 bg-red-500/[0.06] ring-1 ring-red-500/30'
+                      : (darkMode ? 'bg-white/[0.07] border-white/10' : 'bg-white/65 border-black/[0.06]')
+                  }`}>
+                    <Icon name="key" className={`w-4 h-4 shrink-0 ${pwError ? 'text-red-500' : 'opacity-50'}`} />
                     <input
                       required
                       name="password"
@@ -6654,7 +6660,18 @@
                       minLength={mode === 'register' ? 8 : 6}
                       placeholder={mode === 'register' ? 'strong password (8+ chars)' : 'password'}
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      onFocus={() => {
+                        if (pwError) {
+                          setPassword('');
+                          setPwError(false);
+                          setAuthError('');
+                          resetTurnstile();
+                        }
+                      }}
+                      onChange={(e) => {
+                        if (pwError) setPwError(false);
+                        setPassword(e.target.value);
+                      }}
                       className="flex-1 bg-transparent outline-none text-sm min-w-0"
                     />
                     <button
@@ -6692,6 +6709,11 @@
                         <div style={{ width: `${Math.max(25, pwScore * 25)}%`, backgroundColor: pwColor, transition: 'all 0.25s ease' }} className="h-full rounded-full" />
                       </div>
                       <span style={{ color: pwColor }} className="text-[10px] font-extrabold">{pwLabel}</span>
+                    </div>
+                  )}
+                  {mode === 'login' && pwError && (
+                    <div className="text-[11px] font-semibold text-red-500 px-1.5">
+                      incorrect password
                     </div>
                   )}
                   {mode === 'login' && (
@@ -6834,11 +6856,15 @@
                 </div>
               ) : (
                 <>
-                  <div className="flex items-center justify-between pt-1">
-                    <p className="text-[11px] opacity-80 leading-snug max-w-[185px]">Verified homes &amp; movers across Lilongwe, Blantyre, Zomba &amp; Mzuzu.</p>
-                    <button disabled={busy} aria-label="Submit" className={`w-14 h-10 rounded-full flex items-center justify-center shadow-lg active:scale-90 dd-spring ${darkMode ? 'dd-amber-grad text-[#1A0426]' : 'bg-[#1A0426] text-white'}`}>
-                      {busy ? <span className="text-xs font-bold">...</span> : <Icon name="arrow" className="w-5 h-5" />}
+                  <div className="space-y-2 pt-1">
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      className={`w-full py-2.5 px-4 rounded-2xl text-sm font-extrabold shadow-lg active:scale-[0.98] dd-spring ${darkMode ? 'dd-amber-grad text-[#1A0426]' : 'dd-plum-grad text-white'}`}
+                    >
+                      {busy ? 'Please wait...' : (mode === 'login' ? 'Log in' : 'Create Account')}
                     </button>
+                    <p className="text-[10px] opacity-70 text-center leading-snug">Verified homes &amp; movers across Lilongwe, Blantyre, Zomba &amp; Mzuzu.</p>
                   </div>
 
                   <div className="flex items-center gap-3 pt-1">
