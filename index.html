@@ -1933,7 +1933,6 @@
         document.documentElement.classList.toggle('dark', nextDark);
         setDarkMode(nextDark);
       };
-      const [checkoutTarget, setCheckoutTarget] = useState(null);
 
       const mood = getTimeOfDayMood();
 
@@ -3786,7 +3785,6 @@
               avgRating={getAvgRating(selectedProperty.id)}
               onToggleSave={() => toggleFavorite(selectedProperty.id)}
               onDelete={() => handleDeleteProperty(selectedProperty.id)}
-              onBookViewing={() => { const p = selectedProperty; setSelectedProperty(null); setCheckoutTarget({ type: 'viewing', item: p }); }}
               onBookMover={() => { setSelectedProperty(null); setActiveTab('movers'); }}
               onApprove={() => { handleUpdatePropertyStatus(selectedProperty.id, 'live'); setSelectedProperty(null); }}
               onReject={() => { handleUpdatePropertyStatus(selectedProperty.id, 'rejected'); setSelectedProperty(null); }}
@@ -3946,7 +3944,7 @@
             />
           )}
 
-          {showTour && tourRole && !showAuth && !showResetPassword && !selectedProperty && !checkoutTarget && (
+          {showTour && tourRole && !showAuth && !showResetPassword && !selectedProperty && (
             <QuickTourSpotlight
               role={tourRole}
               step={tourStep}
@@ -3965,29 +3963,11 @@
               pushNotif={pushNotif}
             />
           )}
-          {checkoutTarget && (
-            <CheckoutModal
-              target={checkoutTarget}
-              config={config}
-              authUser={authUser}
-              darkMode={darkMode}
-              onClose={() => setCheckoutTarget(null)}
-              onRequireAuth={() => { setCheckoutTarget(null); setShowAuth(true); }}
-              onSuccess={(newBooking) => {
-                setCheckoutTarget(null);
-                fetchData(authUser);
-                setActiveTab('dashboard');
-                if (newBooking) setActivePass(newBooking);
-                pushNotif('Booking confirmed!', 'Ding-dong! Your 3D pass is ready.', 'success', true);
-              }}
-              pushNotif={pushNotif}
-            />
-          )}
         </div>
       );
     }
 
-    function PropertyDetailSheet({ prop, config, movers, authUser, profile, isSaved, avgRating, onToggleSave, onDelete, onBookViewing, onBookMover, onApprove, onReject, onClose, pushNotif }) {
+    function PropertyDetailSheet({ prop, config, movers, authUser, profile, isSaved, avgRating, onToggleSave, onDelete, onBookMover, onApprove, onReject, onClose, pushNotif }) {
       const photos = useMemo(() => {
         const g = Array.isArray(prop.gallery_urls) ? prop.gallery_urls.filter(Boolean) : [];
         return g.length > 0 ? g : [prop.image_url];
@@ -4212,26 +4192,24 @@
                       </button>
                     )}
                   </>
+                ) : prop.landlord_phone ? (
+                  <a
+                    href={toWhatsAppUrl(prop.landlord_phone, `Hi ${prop.landlord_name || ''}, I saw "${prop.title}" in ${prop.area}, ${prop.city} (${formatMWK(prop.price_mwk)}/mo) on DingDong Malawi and would like to arrange a viewing.`)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 py-3 rounded-full bg-[#10B981] text-white text-xs font-bold active:scale-95 dd-spring flex items-center justify-center gap-2"
+                  >
+                    <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9h14l-3.5-3.5" /><path d="M20 15H6l3.5 3.5" /></svg>
+                    <span>{viewingFeeAmt > 0 ? `Ding Landlord · ${formatMWK(viewingFeeAmt)}` : 'Ding on WhatsApp'}</span>
+                  </a>
                 ) : (
-                  {prop.landlord_phone ? (
-                    <a
-                      href={toWhatsAppUrl(prop.landlord_phone, `Hi ${prop.landlord_name || ''}, I saw "${prop.title}" in ${prop.area}, ${prop.city} (${formatMWK(prop.price_mwk)}/mo) on DingDong Malawi and would like to arrange a viewing.`)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex-1 py-3 rounded-full bg-[#10B981] text-white text-xs font-bold active:scale-95 dd-spring flex items-center justify-center gap-2"
-                    >
-                      <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9h14l-3.5-3.5" /><path d="M20 15H6l3.5 3.5" /></svg>
-                      <span>{viewingFeeAmt > 0 ? `Ding Landlord · ${formatMWK(viewingFeeAmt)}` : 'Ding on WhatsApp'}</span>
-                    </a>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => pushNotif('No WhatsApp number', 'This listing has not added a WhatsApp number yet.', 'info', true)}
-                      className="flex-1 py-3 rounded-full dd-surface-alt text-xs font-bold opacity-70"
-                    >
-                      No WhatsApp Listed
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => pushNotif('No WhatsApp number', 'This listing has not added a WhatsApp number yet.', 'info', true)}
+                    className="flex-1 py-3 rounded-full dd-surface-alt text-xs font-bold opacity-70"
+                  >
+                    No WhatsApp Listed
+                  </button>
                 )}
               </div>
 
@@ -8147,224 +8125,6 @@
     // =========================================================================
     // --- CHECKOUT, BOOKINGS & LEGAL (Airtel, Mpamba, PayChangu, Privacy) ---
     // =========================================================================
-    function CheckoutModal({ target, config, authUser, darkMode, onClose, onRequireAuth, onSuccess, pushNotif }) {
-      const todayStr = new Date().toISOString().split('T')[0];
-      const [scheduledDate, setScheduledDate] = useState(todayStr);
-      const [distanceKm, setDistanceKm] = useState(12);
-      const [payerDigits, setPayerDigits] = useState('');
-      const [note, setNote] = useState('');
-      const [bookingRef] = useState(() => genRef());
-      const [busy, setBusy] = useState(false);
-      const [confirmedPayload, setConfirmedPayload] = useState(null);
-
-      const extraTenKmBlocks = distanceKm > 20 ? Math.ceil((distanceKm - 20) / 10) : 0;
-      const moveBase = Number(target.item?.base_rate_mwk) || 5000;
-      const moveStep = Number(target.item?.per_km_rate_mwk) || 1000;
-      const amountMwk = target.type === 'viewing'
-        ? getViewingFee(target.item)
-        : moveBase + extraTenKmBlocks * moveStep;
-      const isFree = amountMwk <= 0;
-      const isViewing = target.type === 'viewing';
-
-      const handlePhoneInput = (raw) => {
-        let d = raw.replace(/\D/g, '');
-        if (d.startsWith('265')) d = d.slice(3);
-        if (d.startsWith('0')) d = d.slice(1);
-        setPayerDigits(d.slice(0, 9));
-      };
-
-      const submit = async (e) => {
-        e.preventDefault();
-        if (!authUser) {
-          onRequireAuth();
-          return;
-        }
-        if (payerDigits.length > 0 && payerDigits.length !== 9) {
-          pushNotif('Check phone number', 'Enter 9 Malawi digits (e.g. 999123456) or leave it blank.', 'error');
-          return;
-        }
-        setBusy(true);
-        const phoneTag = payerDigits.length === 9 ? ` · +265${payerDigits}` : '';
-        const noteTag = note.trim() ? ` · ${note.trim().slice(0, 60)}` : '';
-        const summary = `Direct Contact Request${phoneTag}${noteTag}`;
-
-        const payload = {
-          user_id: authUser.id,
-          ref_code: bookingRef,
-          booking_type: target.type,
-          title: isViewing ? target.item.title : target.item.company_name,
-          amount_mwk: amountMwk,
-          scheduled_date: scheduledDate,
-          payment_method: summary,
-          status: 'pending_verification'
-        };
-        const { error } = await sb.from('bookings').insert(payload);
-        setBusy(false);
-        if (error) {
-          pushNotif('Request failed', error.message, 'error');
-        } else {
-          setConfirmedPayload(payload);
-        }
-      };
-
-      const contactPhoneRaw = String(
-        (isViewing ? (target.item?.owner_phone || target.item?.contact_phone) : (target.item?.phone || target.item?.contact_phone)) || ''
-      ).replace(/\D/g, '');
-      const waPhone = contactPhoneRaw
-        ? (contactPhoneRaw.startsWith('265') ? contactPhoneRaw : (contactPhoneRaw.startsWith('0') ? '265' + contactPhoneRaw.slice(1) : '265' + contactPhoneRaw))
-        : '';
-      const waText = encodeURIComponent(
-        `Hi! I just sent a ${isViewing ? 'viewing request' : 'move inquiry'} on DingDong Malawi.\n` +
-        `• ${isViewing ? 'Property' : 'Mover'}: ${isViewing ? target.item?.title : target.item?.company_name}\n` +
-        `• Preferred date: ${scheduledDate}\n` +
-        `• Ref: ${bookingRef}` +
-        (note.trim() ? `\n• Note: ${note.trim()}` : '')
-      );
-      const waHref = waPhone ? `https://wa.me/${waPhone}?text=${waText}` : '';
-
-      if (confirmedPayload) {
-        return (
-          <div className="fixed inset-0 z-50 bg-[#0D0417]/75 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-            <div className="dd-surface rounded-t-[28px] sm:rounded-[28px] max-w-sm w-full overflow-hidden dd-sheet text-sm shadow-2xl">
-              <div className="p-5 text-center dd-plum-grad text-white space-y-1.5">
-                <div className="w-12 h-12 mx-auto rounded-full bg-emerald-400/20 border border-emerald-300/40 flex items-center justify-center text-2xl">✓</div>
-                <h3 className="font-display text-xl font-extrabold">Request Saved!</h3>
-                <p className="text-[11px] opacity-90">Ref: <span className="font-mono font-bold">{bookingRef}</span></p>
-              </div>
-              <div className="p-5 space-y-3.5">
-                <div className="p-3.5 rounded-2xl dd-surface-soft space-y-1 text-xs">
-                  <div className="flex justify-between"><span className="opacity-65">{isViewing ? 'Property' : 'Mover'}</span><span className="font-bold text-right max-w-[180px] truncate">{confirmedPayload.title}</span></div>
-                  <div className="flex justify-between"><span className="opacity-65">Preferred Date</span><span className="font-bold">{scheduledDate}</span></div>
-                  <div className="flex justify-between"><span className="opacity-65">Status</span><span className="font-bold text-amber-500">Pending confirmation</span></div>
-                </div>
-                {waHref ? (
-                  <a
-                    href={waHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full py-3.5 rounded-full bg-[#25D366] hover:bg-[#1ebe5d] text-white font-extrabold flex items-center justify-center gap-2 shadow-lg active:scale-95 transition-all"
-                  >
-                    <span>Message {isViewing ? 'Landlord' : 'Mover'} on WhatsApp →</span>
-                  </a>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={() => onSuccess(confirmedPayload)}
-                  className={`w-full py-3 rounded-full font-extrabold active:scale-95 dd-spring ${darkMode ? 'dd-amber-grad text-[#1A0426]' : 'dd-plum-grad text-white'}`}
-                >
-                  View in Dings &amp; Handshakes
-                </button>
-              </div>
-            </div>
-          </div>
-        );
-      }
-
-      return (
-        <div className="fixed inset-0 z-50 bg-[#0D0417]/75 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-          <form onSubmit={submit} className="dd-surface rounded-t-[28px] sm:rounded-[28px] max-w-sm w-full overflow-hidden dd-sheet text-sm shadow-2xl">
-            <div className="p-5 flex justify-between items-start gap-2 dd-plum-grad text-white">
-              <div>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-white/20 text-white">
-                  {isViewing ? 'Direct Inquiry' : 'Move Inquiry'}
-                </span>
-                <h3 className="font-display text-xl font-extrabold mt-1">
-                  {isViewing ? 'Ding Landlord' : 'Ding Mover'}
-                </h3>
-                <p className="text-[11px] opacity-90 truncate max-w-[230px]">
-                  {isViewing ? target.item.title : target.item.company_name}
-                </p>
-              </div>
-              <button type="button" onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-full bg-white/20 text-white flex items-center justify-center shrink-0">
-                <Icon name="close" className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-3.5">
-              <div>
-                <label className="block text-[10px] font-bold uppercase opacity-65 mb-1">Preferred Date</label>
-                <input type="date" required min={todayStr} value={scheduledDate} onChange={(e) => setScheduledDate(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl dd-input" />
-              </div>
-
-              {!isViewing && (
-                <SmoothRangeMeter
-                  label="Estimated Move Distance"
-                  min={2}
-                  max={200}
-                  valueMin={2}
-                  valueMax={distanceKm}
-                  singleMode={true}
-                  onChangeSingle={setDistanceKm}
-                  formattedValue={`${distanceKm} km`}
-                  darkMode={darkMode}
-                />
-              )}
-
-              <div>
-                <label className="block text-[10px] font-bold uppercase opacity-65 mb-1">Your Phone Number (Optional, +265)</label>
-                <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl dd-input">
-                  <span className="text-xs font-extrabold opacity-75">+265</span>
-                  <input
-                    type="tel"
-                    inputMode="numeric"
-                    placeholder="999 123 456"
-                    value={payerDigits}
-                    onChange={(e) => handlePhoneInput(e.target.value)}
-                    className="w-full bg-transparent outline-none text-sm"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold uppercase opacity-65 mb-1">Short Message (Optional)</label>
-                <input
-                  type="text"
-                  maxLength={100}
-                  placeholder={isViewing ? 'e.g. Available Saturday morning' : 'e.g. Moving a 2-bedroom house'}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl dd-input text-xs"
-                />
-              </div>
-
-              <div className="p-3.5 rounded-2xl dd-surface-soft space-y-1">
-                <div className="flex justify-between items-center">
-                  <span className="text-xs opacity-65">{isFree ? 'Viewing Fee' : 'Quoted Rate'}</span>
-                  <span className="font-display font-extrabold text-lg">{isFree ? 'FREE' : formatMWK(amountMwk)}</span>
-                </div>
-                <div className="flex justify-between items-center text-[10px] opacity-65">
-                  <span>Request Ref</span>
-                  <span className="font-mono font-bold">{bookingRef}</span>
-                </div>
-                {!isViewing && (
-                  <div className="text-[10px] opacity-65 pt-0.5">
-                    First 20 km ({formatMWK(moveBase)}) {extraTenKmBlocks > 0 ? `+ ${extraTenKmBlocks} × 10km (${formatMWK(extraTenKmBlocks * moveStep)})` : '(flat rate)'}
-                  </div>
-                )}
-              </div>
-
-              <p className="text-[11px] opacity-75 text-center leading-snug px-1">
-                No payment is taken in the app. You'll arrange everything directly with the {isViewing ? 'landlord' : 'mover'}.
-              </p>
-
-              <button
-                type="submit"
-                disabled={busy}
-                className={`w-full py-3.5 rounded-full font-extrabold active:scale-95 dd-spring shadow-lg ${darkMode ? 'dd-amber-grad text-[#1A0426]' : 'dd-plum-grad text-white'}`}
-              >
-                {busy ? 'Sending Ding...' : (
-                  <span className="inline-flex items-center justify-center gap-2">
-                    <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9h14l-3.5-3.5" /><path d="M20 15H6l3.5 3.5" /></svg>
-                    <span>{isViewing ? 'Send a Ding' : 'Ding Mover'}</span>
-                  </span>
-                )}
-              </button>
-            </div>
-          </form>
-        </div>
-      );
-    }
-
     function LegalModal({ mode, authUser, profile, onClose, onDeleteAccount, pushNotif }) {
       const [confirmText, setConfirmText] = useState('');
       const [otpInput, setOtpInput] = useState('');
