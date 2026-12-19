@@ -590,7 +590,61 @@
       'Teacher Training College (TTC)',
       'TEVETA Technical College'
     ];
-    const AMENITY_OPTIONS = ['Solar Backup', 'Borehole', '24/7 Guard', 'Paved Road', 'Walled', 'Furnished'];
+    const AMENITY_OPTIONS = ['Walled / Fenced', 'Kitchen', 'Solar Backup', 'Borehole', '24/7 Guard', 'Paved Road', 'Furnished'];
+    const ROOM_TAGS = [
+      { key: 'bedroom', label: 'Bedroom', keywords: ['bedroom', 'bedrooms', 'bed room', 'master'] },
+      { key: 'living', label: 'Living', keywords: ['living', 'lounge', 'sitting'] },
+      { key: 'kitchen', label: 'Kitchen', keywords: ['kitchen', 'cooking', 'pantry'] },
+      { key: 'bath', label: 'Bathroom', keywords: ['bathroom', 'bath', 'shower', 'washroom'] },
+      { key: 'toilet', label: 'Toilet', keywords: ['toilet', 'toilets', 'wc', 'restroom', 'latrine'] },
+      { key: 'water', label: 'Water', keywords: ['water', 'borehole', 'tap', 'tank', 'geyser'] },
+      { key: 'outside', label: 'Outside', keywords: ['outside', 'exterior', 'compound', 'yard', 'gate', 'fence', 'wall', 'parking'] }
+    ];
+    const stripPhotoHash = (url) => String(url || '').split('#')[0];
+    const getPhotoRoom = (url) => {
+      const s = String(url || '');
+      const m = s.match(/#room=([a-z]+)/i);
+      if (!m) return null;
+      return ROOM_TAGS.find((t) => t.key === m[1].toLowerCase()) || null;
+    };
+    const withPhotoRoom = (url, roomKey) => {
+      const base = stripPhotoHash(url);
+      if (!base) return '';
+      return roomKey ? `${base}#room=${roomKey}` : base;
+    };
+    const detectRoomFromQuery = (q) => {
+      const s = String(q || '').toLowerCase();
+      if (!s.trim()) return null;
+      for (const rt of ROOM_TAGS) {
+        if (rt.keywords.some((kw) => s.includes(kw))) return rt;
+      }
+      return null;
+    };
+    const findRoomPhotoIndex = (photos, roomKey) => {
+      if (!Array.isArray(photos) || !roomKey) return -1;
+      return photos.findIndex((u) => {
+        const tag = getPhotoRoom(u);
+        return tag && tag.key === roomKey;
+      });
+    };
+    const matchesAmenityOption = (amenities, selected) => {
+      if (!selected) return true;
+      const arr = Array.isArray(amenities) ? amenities : [];
+      if (selected === 'Walled / Fenced') {
+        return arr.some((a) => /wall|fence/i.test(String(a)));
+      }
+      return arr.some((a) => String(a).toLowerCase() === String(selected).toLowerCase());
+    };
+    function RoomTagIcon({ roomKey, className = 'w-3.5 h-3.5' }) {
+      const c = { viewBox: '0 0 24 24', className, fill: 'none', stroke: 'currentColor', strokeWidth: '1.8', strokeLinecap: 'round', strokeLinejoin: 'round' };
+      if (roomKey === 'bedroom') return (<svg {...c}><path d="M3 17v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5" /><path d="M3 14h18" /><path d="M6 10V8a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2" /></svg>);
+      if (roomKey === 'living') return (<svg {...c}><path d="M4 11V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3" /><path d="M3 11h18v5H3z" /><path d="M5 16v3M19 16v3" /></svg>);
+      if (roomKey === 'kitchen') return (<svg {...c}><path d="M4 11h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6v-3z" /><path d="M8 7v1.5M12 6v2.5M16 7v1.5" /><path d="M2 11h2M20 11h2" /></svg>);
+      if (roomKey === 'bath') return (<svg {...c}><path d="M4 12h16v2a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5v-2z" /><path d="M6 12V6a2 2 0 0 1 4 0" /><path d="M7 19l-1 2M17 19l1 2" /></svg>);
+      if (roomKey === 'toilet') return (<svg {...c}><path d="M6 4h5v8H6z" /><path d="M5 12h14a5 5 0 0 1-5 5h-4a5 5 0 0 1-5-5z" /><path d="M9 17v3h6v-3" /></svg>);
+      if (roomKey === 'water') return (<svg {...c}><path d="M12 3s6 7.2 6 11a6 6 0 0 1-12 0c0-3.8 6-11 6-11z" /></svg>);
+      return (<svg {...c}><path d="M3 11.5L12 4l9 7.5" /><path d="M5.5 10v9a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-9" /><path d="M9 20v-4h6v4" /></svg>);
+    }
     const VEHICLE_CATALOG = {
       'Truck': ['1-Ton Pickup / Canter', '2-Ton Truck', '3-Ton Truck', '5-Ton Lorry', '7-Ton+ Heavy Truck'],
       'Minibus': ['Mazda Bongo (Standard)', 'Mazda Bongo High Roof', 'Toyota HiAce / Quantum'],
@@ -1010,16 +1064,19 @@
       return <img decoding="async" src={resolvedUrl} alt={alt} loading="lazy" onError={handleError} className={className} style={style} />;
     }
 
-    function PropertyCard3D({ prop, index, isSaved, isComparing, isExpanding = false, avgRating, onToggleSave, onToggleCompare, onPeek, onClick }) {
+    function PropertyCard3D({ prop, index, isSaved, isComparing, isExpanding = false, avgRating, searchRoom = null, onToggleSave, onToggleCompare, onPeek, onClick }) {
       const cardRef = useRef(null);
       const holdTimer = useRef(null);
       const heldRef = useRef(false);
       const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50, active: false });
       const [imgFailed, setImgFailed] = useState(false);
-      const coverSrc = prop.image_url
-        || (Array.isArray(prop.gallery_urls) && prop.gallery_urls[0])
-        || (Array.isArray(prop.photos) && prop.photos[0])
+      const cardGallery = Array.isArray(prop.gallery_urls) ? prop.gallery_urls.filter(Boolean) : (Array.isArray(prop.photos) ? prop.photos.filter(Boolean) : []);
+      const matchedRoomIdx = searchRoom ? findRoomPhotoIndex(cardGallery, searchRoom.key) : -1;
+      const coverSrc = (matchedRoomIdx >= 0 ? cardGallery[matchedRoomIdx] : null)
+        || prop.image_url
+        || cardGallery[0]
         || '';
+      const coverRoomTag = getPhotoRoom(coverSrc);
 
       const handleMove = (e) => {
         const el = cardRef.current;
@@ -1081,6 +1138,12 @@
             style={{ opacity: tilt.active ? 0.25 : 0, background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(248,210,153,0.75), transparent 55%)` }}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#1A0426]/95 via-black/15 to-black/30" />
+          {matchedRoomIdx >= 0 && coverRoomTag && (
+            <div className="absolute top-14 left-3.5 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md text-white text-[10px] font-bold flex items-center gap-1.5 shadow-sm pointer-events-none">
+              <RoomTagIcon roomKey={coverRoomTag.key} className="w-3 h-3 text-[#FCD34D]" />
+              <span>{coverRoomTag.label}</span>
+            </div>
+          )}
 
           {/* Top Controls */}
           <div className="absolute top-3.5 inset-x-3.5 flex items-center justify-between gap-2">
@@ -1532,6 +1595,44 @@
       };
       const [dashTab, setDashTab] = useState('bookings');
       const [showRoommates, setShowRoommates] = useState(false);
+      const [undoToast, setUndoToast] = useState(null);
+      const undoTimerRef = useRef(null);
+      const undoPendingCommitRef = useRef(null);
+      const triggerUndoToast = (message, onUndo, onCommit, durationMs = 5000) => {
+        if (undoTimerRef.current) {
+          clearTimeout(undoTimerRef.current);
+          undoTimerRef.current = null;
+        }
+        if (undoPendingCommitRef.current) {
+          const prevCommit = undoPendingCommitRef.current;
+          undoPendingCommitRef.current = null;
+          try { prevCommit(); } catch {}
+        }
+        undoPendingCommitRef.current = onCommit || null;
+        setUndoToast({ message, durationMs, key: Date.now(), onUndo });
+        undoTimerRef.current = setTimeout(() => {
+          undoTimerRef.current = null;
+          const commitFn = undoPendingCommitRef.current;
+          undoPendingCommitRef.current = null;
+          setUndoToast(null);
+          if (commitFn) { try { commitFn(); } catch {} }
+        }, durationMs);
+      };
+      const runUndoAction = () => {
+        if (undoTimerRef.current) {
+          clearTimeout(undoTimerRef.current);
+          undoTimerRef.current = null;
+        }
+        undoPendingCommitRef.current = null;
+        const fn = undoToast && undoToast.onUndo;
+        setUndoToast(null);
+        if (fn) fn();
+      };
+      useEffect(() => {
+        return () => {
+          if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+        };
+      }, []);
       const [adminProfiles, setAdminProfiles] = useState([]);
       const [adminViewMode, setAdminViewMode] = useState('admin');
       const [moverCatFilter, setMoverCatFilter] = useState('All Vehicles');
@@ -1619,7 +1720,15 @@
       };
 
       const handleRemoveSavedSearch = (id) => {
+        const target = savedSearches.find((s) => s.id === id);
+        if (!target) return;
+        const prev = savedSearches;
         persistSavedSearches(savedSearches.filter((s) => s.id !== id));
+        triggerUndoToast(
+          `Removed alert "${target.label}"`,
+          () => persistSavedSearches(prev),
+          null
+        );
       };
 
       const handleApplySavedSearch = (ss) => {
@@ -2250,12 +2359,25 @@
 
       const toggleFavorite = async (propId) => {
         const exists = favorites.includes(propId);
+        const prev = favorites;
         const next = exists ? favorites.filter((id) => id !== propId) : [...favorites, propId];
         setFavorites(next);
+        if (exists) {
+          const propObj = properties.find((x) => x.id === propId);
+          triggerUndoToast(
+            `Removed from Saved`,
+            () => setFavorites(prev),
+            async () => {
+              if (authUser) {
+                try { await sb.from('favorites').delete().eq('user_id', authUser.id).eq('property_id', propId); } catch {}
+              }
+            }
+          );
+          return;
+        }
         if (authUser) {
           try {
-            if (exists) await sb.from('favorites').delete().eq('user_id', authUser.id).eq('property_id', propId);
-            else await sb.from('favorites').insert({ user_id: authUser.id, property_id: propId });
+            await sb.from('favorites').insert({ user_id: authUser.id, property_id: propId });
           } catch {}
         }
       };
@@ -2327,6 +2449,8 @@
         }
       }, [priceBounds.min, priceBounds.max]);
 
+      const activeSearchRoom = useMemo(() => detectRoomFromQuery(searchQuery), [searchQuery]);
+
       const filteredProperties = useMemo(() => {
         return liveProperties.filter((p) => {
           const cityOk = selectedCity === 'All Cities' || p.city === selectedCity;
@@ -2335,10 +2459,12 @@
           const budgetOk = price >= budgetRange[0] && price <= budgetRange[1];
           const savedOk = !showSavedOnly || favorites.includes(p.id);
           const amenities = Array.isArray(p.amenities) ? p.amenities : [];
-          const amenityOk = !selectedAmenity || amenities.includes(selectedAmenity);
+          const amenityOk = matchesAmenityOption(amenities, selectedAmenity);
           const collegeOk = selectedCollege === 'All Colleges' || p.near_college === selectedCollege || amenities.some((a) => a.includes(selectedCollege.split(' (')[0]));
           const q = searchQuery.trim().toLowerCase();
-          const qOk = !q || (p.title || '').toLowerCase().includes(q) || (p.area || '').toLowerCase().includes(q) || (p.city || '').toLowerCase().includes(q) || (p.near_college || '').toLowerCase().includes(q);
+          const gallery = Array.isArray(p.gallery_urls) ? p.gallery_urls : [];
+          const roomMatch = activeSearchRoom ? findRoomPhotoIndex(gallery, activeSearchRoom.key) >= 0 : false;
+          const qOk = !q || roomMatch || (p.title || '').toLowerCase().includes(q) || (p.area || '').toLowerCase().includes(q) || (p.city || '').toLowerCase().includes(q) || (p.near_college || '').toLowerCase().includes(q) || (p.description || '').toLowerCase().includes(q);
           return cityOk && typeOk && collegeOk && budgetOk && savedOk && amenityOk && qOk;
         }).sort((a, b) => {
           if (sortBy === 'price_asc') return (Number(a.price_mwk) || 0) - (Number(b.price_mwk) || 0);
@@ -2346,7 +2472,7 @@
           if (sortBy === 'newest') return new Date(b.created_at || 0) - new Date(a.created_at || 0);
           return (b.is_featured ? 1 : 0) - (a.is_featured ? 1 : 0);
         });
-      }, [liveProperties, selectedCity, selectedType, selectedCollege, budgetRange, showSavedOnly, favorites, selectedAmenity, searchQuery, sortBy]);
+      }, [liveProperties, selectedCity, selectedType, selectedCollege, budgetRange, showSavedOnly, favorites, selectedAmenity, searchQuery, activeSearchRoom, sortBy]);
 
       const handleLogout = async () => {
         try { await sb.auth.signOut(); } catch {}
@@ -2362,21 +2488,31 @@
 
       const handleDeleteProperty = async (id) => {
         const target = properties.find((x) => x.id === id);
-        const { error } = await sb.from('properties').delete().eq('id', id);
-        if (error) { pushNotif('Could not delete', error.message, 'error'); return; }
-        if (target) {
-          const urls = Array.isArray(target.gallery_urls) && target.gallery_urls.length > 0 ? target.gallery_urls : (target.image_url ? [target.image_url] : []);
-          const paths = urls.map((u) => {
-            const m = String(u).match(/\/property-photos\/(.+)$/);
-            return m ? decodeURIComponent(m[1]) : null;
-          }).filter(Boolean);
-          if (paths.length > 0) {
-            try { await sb.storage.from('property-photos').remove(paths); } catch {}
-          }
-        }
+        if (!target) return;
+        const snapshot = properties;
         setProperties((prev) => prev.filter((x) => x.id !== id));
         setSelectedProperty(null);
-        pushNotif('Listing removed', 'Permanently deleted from database.');
+        triggerUndoToast(
+          `Deleted "${target.title || 'listing'}"`,
+          () => setProperties(snapshot),
+          async () => {
+            const { error } = await sb.from('properties').delete().eq('id', id);
+            if (error) {
+              setProperties((prev) => (prev.some((x) => x.id === id) ? prev : [target, ...prev]));
+              pushNotif('Could not delete', error.message, 'error');
+              return;
+            }
+            const urls = Array.isArray(target.gallery_urls) && target.gallery_urls.length > 0 ? target.gallery_urls : (target.image_url ? [target.image_url] : []);
+            const paths = urls.map((u) => {
+              const clean = stripPhotoHash(u);
+              const m = clean.match(/\/property-photos\/(.+)$/);
+              return m ? decodeURIComponent(m[1]) : null;
+            }).filter(Boolean);
+            if (paths.length > 0) {
+              try { await sb.storage.from('property-photos').remove(paths); } catch {}
+            }
+          }
+        );
       };
 
       const handleCancelBooking = async (id) => {
@@ -2434,6 +2570,23 @@
           nextStatus === 'live' ? 'success' : 'info',
           true
         );
+      };
+
+      const handleAdminUpdateGallery = async (propId, nextGalleryUrls) => {
+        if (!profile?.is_admin) {
+          pushNotif('Admin only', 'Only DingDong admins can edit photo tags after submission.', 'info');
+          return false;
+        }
+        const cleanUrls = Array.isArray(nextGalleryUrls) ? nextGalleryUrls.filter(Boolean) : [];
+        if (cleanUrls.length === 0) return false;
+        const { error } = await sb.from('properties').update({ gallery_urls: cleanUrls, image_url: cleanUrls[0] }).eq('id', propId);
+        if (error) {
+          pushNotif('Could not save tag', error.message, 'error');
+          return false;
+        }
+        setProperties((prev) => prev.map((p) => (p.id === propId ? { ...p, gallery_urls: cleanUrls, image_url: cleanUrls[0] } : p)));
+        setSelectedProperty((prev) => (prev && prev.id === propId ? { ...prev, gallery_urls: cleanUrls, image_url: cleanUrls[0] } : prev));
+        return true;
       };
 
       const handleBulkApproveProperties = async () => {
@@ -2985,49 +3138,35 @@
                   </section>
 
 
-                  {/* Clean monoline category browse strip (Airbnb spacing, zero scrollbar) */}
+                  {/* Level 2: Pure Property-Type Icon Strip (1-tap toggle, tap again to reset to All) */}
                   <div className="pt-2 pb-1 border-b border-[#1A0426]/[0.08] dark:border-white/10">
                     <div className="flex items-center gap-6 overflow-x-auto no-scrollbar px-1">
                       {[
-                        { label: 'All Homes', type: 'All Types', amenity: null, iconKey: 'all' },
-                        { label: 'Bedsitter', type: 'Bedsitter', amenity: null, iconKey: 'bed' },
-                        { label: 'Rooms', type: 'Room', amenity: null, iconKey: 'door' },
-                        { label: 'Houses', type: 'House', amenity: null, iconKey: 'house' },
-                        { label: 'Apartments', type: 'Apartment', amenity: null, iconKey: 'apt' },
-                        { label: 'Student', type: 'Student Dorm', amenity: null, iconKey: 'cap' },
-                        { label: 'Fenced', type: 'All Types', amenity: 'Wall Fence', iconKey: 'fence' },
-                        { label: 'Kitchen', type: 'All Types', amenity: 'Kitchen', iconKey: 'kitchen' },
-                        { label: 'Roommates', type: 'ROOMMATES_MODAL', amenity: null, iconKey: 'users' },
+                        { label: 'All', type: 'All Types', iconKey: 'all' },
+                        { label: 'Houses', type: 'House', iconKey: 'house' },
+                        { label: 'Apartments', type: 'Apartment', iconKey: 'apt' },
+                        { label: 'Bedsitters', type: 'Bedsitter', iconKey: 'bed' },
+                        { label: 'Student', type: 'Student Dorm', iconKey: 'cap' },
+                        { label: 'Commercial', type: 'Commercial', iconKey: 'shop' },
                       ].map((cat) => {
-                        const active = (cat.amenity ? selectedAmenity === cat.amenity : (selectedType === cat.type && !selectedAmenity));
+                        const active = selectedType === cat.type;
                         const renderCatIcon = (k) => {
                           const common = { viewBox: '0 0 24 24', className: 'w-[22px] h-[22px]', fill: 'none', stroke: 'currentColor', strokeWidth: '1.6', strokeLinecap: 'round', strokeLinejoin: 'round' };
                           if (k === 'all') return (<svg {...common}><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>);
-                          if (k === 'bed') return (<svg {...common}><path d="M3 17v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5" /><path d="M3 14h18" /><path d="M6 10V8a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2" /><path d="M3 17v2M21 17v2" /></svg>);
-                          if (k === 'door') return (<svg {...common}><path d="M6 20V5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v15" /><path d="M4 20h16" /><circle cx="14.5" cy="12.5" r="0.8" fill="currentColor" /></svg>);
                           if (k === 'house') return (<svg {...common}><path d="M3 11.5L12 4l9 7.5" /><path d="M5.5 10v9a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-9" /><path d="M10 20v-5h4v5" /></svg>);
                           if (k === 'apt') return (<svg {...common}><path d="M5 20V5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v15" /><path d="M3 20h18" /><path d="M9 8h2M13 8h2M9 12h2M13 12h2M10 20v-4h4v4" /></svg>);
+                          if (k === 'bed') return (<svg {...common}><path d="M3 17v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5" /><path d="M3 14h18" /><path d="M6 10V8a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2" /><path d="M3 17v2M21 17v2" /></svg>);
                           if (k === 'cap') return (<svg {...common}><path d="M2.5 9.5L12 5l9.5 4.5L12 14l-9.5-4.5z" /><path d="M6 11.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-4.5" /><path d="M21.5 9.5V15" /></svg>);
-                          if (k === 'fence') return (<svg {...common}><path d="M4 20V8l2-2 2 2v12" /><path d="M10 20V8l2-2 2 2v12" /><path d="M16 20V8l2-2 2 2v12" /><path d="M3 11h18M3 16h18" /></svg>);
-                          if (k === 'kitchen') return (<svg {...common}><path d="M4 11h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6v-3z" /><path d="M8 7v1.5M12 6v2.5M16 7v1.5" /><path d="M2 11h2M20 11h2" /></svg>);
-                          return (<svg {...common}><circle cx="9" cy="8.5" r="3" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0" /><circle cx="17" cy="9.5" r="2.3" /><path d="M15.5 14.5a4.5 4.5 0 0 1 5 4.5" /></svg>);
+                          return (<svg {...common}><path d="M4 9l1-5h14l1 5" /><path d="M4 9v11h16V9" /><path d="M9 20v-6h6v6" /></svg>);
                         };
                         return (
                           <button
                             key={cat.label}
                             type="button"
                             onClick={() => {
-                              if (cat.type === 'ROOMMATES_MODAL') {
-                                setShowRoommates(true);
-                                return;
-                              }
-                              if (cat.amenity) {
-                                setSelectedType('All Types');
-                                setSelectedAmenity(selectedAmenity === cat.amenity ? null : cat.amenity);
-                              } else {
-                                setSelectedAmenity(null);
-                                setSelectedType(cat.type);
-                              }
+                              const nextType = (cat.type !== 'All Types' && selectedType === cat.type) ? 'All Types' : cat.type;
+                              setSelectedType(nextType);
+                              if (nextType !== 'Student Dorm') setSelectedCollege('All Colleges');
                             }}
                             className={`flex flex-col items-center gap-1.5 pb-2.5 px-1 shrink-0 transition-all duration-200 border-b-2 active:scale-95 ${
                               active
@@ -3043,7 +3182,30 @@
                     </div>
                   </div>
 
-                  {/* Always-visible compact Monthly Rent Range + Collapsible More Filters dropdown */}
+                  {/* Level 3: Contextual Student Bar (ONLY visible when Student is selected) */}
+                  {selectedType === 'Student Dorm' && (
+                    <div className="dd-surface rounded-[22px] p-3 flex flex-col sm:flex-row gap-2 border border-[#804A8A]/15">
+                      <select
+                        value={selectedCollege}
+                        onChange={(e) => setSelectedCollege(e.target.value)}
+                        className="flex-1 px-3 py-2.5 rounded-xl dd-input text-xs font-semibold"
+                      >
+                        <option value="All Colleges">All Colleges &amp; Universities</option>
+                        {MALAWI_COLLEGES.map((col) => <option key={col} value={col}>{col}</option>)}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => setShowRoommates(true)}
+                        className="px-4 py-2.5 rounded-xl dd-plum-grad text-white text-xs font-extrabold whitespace-nowrap active:scale-95 dd-spring flex items-center justify-center gap-1.5 shadow-sm"
+                      >
+                        <Icon name="users" className="w-3.5 h-3.5" />
+                        <span>Campus Hub</span>
+                        <span className="text-[10px] opacity-80 hidden sm:inline">· Roommates / Bonda</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Level 4 & 5: Rent Range Slider + Amenities-only Filters drawer */}
                   {showFilters && (
                     <div id="dd-range-lever" className="dd-surface rounded-[26px] p-3.5 sm:p-4 space-y-2.5">
                       <SmoothRangeMeter
@@ -3065,10 +3227,10 @@
                           className="flex-1 px-3.5 py-2 rounded-2xl dd-surface-alt text-xs font-bold flex items-center justify-between active:scale-[0.99] dd-spring"
                         >
                           <span className="flex items-center gap-2">
-                            <span>More Filters (Type, Campus &amp; Amenities)</span>
-                            {((selectedType !== 'All Types' ? 1 : 0) + (selectedCollege !== 'All Colleges' ? 1 : 0) + (selectedAmenity ? 1 : 0)) > 0 && (
-                              <span className="px-1.5 py-0.5 rounded-full dd-plum-grad text-white text-[10px] font-extrabold leading-none">
-                                {(selectedType !== 'All Types' ? 1 : 0) + (selectedCollege !== 'All Colleges' ? 1 : 0) + (selectedAmenity ? 1 : 0)}
+                            <span>Filters · Amenities</span>
+                            {selectedAmenity && (
+                              <span className="px-2 py-0.5 rounded-full dd-plum-grad text-white text-[10px] font-extrabold leading-none">
+                                {selectedAmenity}
                               </span>
                             )}
                           </span>
@@ -3092,35 +3254,15 @@
                       </div>
 
                       {showMoreFilters && (
-                        <div className="pt-2 space-y-2.5 border-t border-black/5 dark:border-white/10">
-                          <select
-                            value={selectedCollege}
-                            onChange={(e) => { setSelectedCollege(e.target.value); if (e.target.value !== 'All Colleges') setSelectedType('Student Dorm'); }}
-                            className="w-full px-3 py-2 rounded-xl dd-input text-xs"
-                          >
-                            <option value="All Colleges">All Colleges &amp; Universities</option>
-                            {MALAWI_COLLEGES.map((col) => <option key={col} value={col}>{col}</option>)}
-                          </select>
-                          <div className="flex flex-wrap gap-1.5">
-                            {PROPERTY_TYPES.map((t) => (
-                              <button
-                                key={t}
-                                onClick={() => setSelectedType(t)}
-                                className={`px-3 py-1.5 rounded-full text-[11px] font-bold dd-spring active:scale-95 ${
-                                  selectedType === t ? 'dd-plum-grad text-white shadow-sm' : 'dd-surface-soft'
-                                }`}
-                              >
-                                {t}
-                              </button>
-                            ))}
-                          </div>
+                        <div className="pt-2 border-t border-black/5 dark:border-white/10">
                           <div className="flex flex-wrap gap-1.5">
                             {AMENITY_OPTIONS.map((a) => (
                               <button
                                 key={a}
+                                type="button"
                                 onClick={() => setSelectedAmenity(selectedAmenity === a ? null : a)}
-                                className={`px-2.5 py-1 rounded-full text-[11px] font-bold dd-spring ${
-                                  selectedAmenity === a ? 'bg-[#10B981] text-white' : 'dd-surface-alt opacity-80'
+                                className={`px-3 py-1.5 rounded-full text-[11px] font-bold dd-spring active:scale-95 ${
+                                  selectedAmenity === a ? 'bg-[#10B981] text-white shadow-sm' : 'dd-surface-alt opacity-85'
                                 }`}
                               >
                                 {a}
@@ -3268,6 +3410,7 @@
                             key={p.id}
                             prop={p}
                             index={idx}
+                            searchRoom={activeSearchRoom}
                             isSaved={favorites.includes(p.id)}
                             isComparing={compareList.some((c) => c.id === p.id)}
                             isExpanding={expandingId === p.id}
@@ -3650,7 +3793,7 @@
                       onRefresh={() => fetchData(authUser)}
                       onInspectProperty={(p) => setSelectedProperty(p)}
                       onEditPrice={handleEditPropertyPrice}
-                      onEditDetails={(p) => setEditingProperty(p)}
+                      onEditDetails={null}
                       onMarkStatus={handleUpdatePropertyStatus}
                       onDuplicate={handleDuplicateProperty}
                       onOpenPass={(b) => setActivePass(b)}
@@ -3783,11 +3926,23 @@
               profile={viewProfile}
               isSaved={favorites.includes(selectedProperty.id)}
               avgRating={getAvgRating(selectedProperty.id)}
+              initialPhotoIdx={activeSearchRoom ? Math.max(0, findRoomPhotoIndex(Array.isArray(selectedProperty.gallery_urls) ? selectedProperty.gallery_urls : [], activeSearchRoom.key)) : 0}
               onToggleSave={() => toggleFavorite(selectedProperty.id)}
               onDelete={() => handleDeleteProperty(selectedProperty.id)}
               onBookMover={() => { setSelectedProperty(null); setActiveTab('movers'); }}
               onApprove={() => { handleUpdatePropertyStatus(selectedProperty.id, 'live'); setSelectedProperty(null); }}
-              onReject={() => { handleUpdatePropertyStatus(selectedProperty.id, 'rejected'); setSelectedProperty(null); }}
+              onReject={() => {
+                const target = selectedProperty;
+                const prevStatus = target.status;
+                setProperties((prev) => prev.map((x) => (x.id === target.id ? { ...x, status: 'rejected', is_verified: false } : x)));
+                setSelectedProperty(null);
+                triggerUndoToast(
+                  `Rejected "${target.title || 'listing'}"`,
+                  () => setProperties((prev) => prev.map((x) => (x.id === target.id ? { ...x, status: prevStatus, is_verified: prevStatus === 'live' } : x))),
+                  () => handleUpdatePropertyStatus(target.id, 'rejected')
+                );
+              }}
+              onUpdateGallery={(nextUrls) => handleAdminUpdateGallery(selectedProperty.id, nextUrls)}
               onClose={closePropertySmooth}
               pushNotif={pushNotif}
             />
@@ -3963,16 +4118,52 @@
               pushNotif={pushNotif}
             />
           )}
+
+          {/* Bottom Undo Toast (5-second delayed delete) */}
+          {undoToast && (
+            <div
+              key={undoToast.key}
+              role="status"
+              aria-live="polite"
+              className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[70] w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-[#1A0426] text-white px-4 py-3 shadow-2xl border border-white/15 flex items-center justify-between gap-3"
+            >
+              <span className="text-xs font-semibold truncate">{undoToast.message}</span>
+              <button
+                type="button"
+                onClick={runUndoAction}
+                className="px-3 py-1 rounded-full bg-[#F59E51] text-[#1A0426] text-xs font-extrabold shrink-0 active:scale-95 dd-spring"
+              >
+                Undo
+              </button>
+            </div>
+          )}
         </div>
       );
     }
 
-    function PropertyDetailSheet({ prop, config, movers, authUser, profile, isSaved, avgRating, onToggleSave, onDelete, onBookMover, onApprove, onReject, onClose, pushNotif }) {
+    function PropertyDetailSheet({ prop, config, movers, authUser, profile, isSaved, avgRating, initialPhotoIdx = 0, onToggleSave, onDelete, onBookMover, onApprove, onReject, onUpdateGallery, onClose, pushNotif }) {
       const photos = useMemo(() => {
         const g = Array.isArray(prop.gallery_urls) ? prop.gallery_urls.filter(Boolean) : [];
         return g.length > 0 ? g : [prop.image_url];
       }, [prop]);
-      const [photoIdx, setPhotoIdx] = useState(0);
+      const [photoIdx, setPhotoIdx] = useState(() => Math.min(Math.max(0, initialPhotoIdx || 0), Math.max(0, photos.length - 1)));
+      const touchStartXRef = useRef(null);
+      const [showTagEditor, setShowTagEditor] = useState(false);
+      const [tagSaving, setTagSaving] = useState(false);
+      const activeRoomTag = getPhotoRoom(photos[photoIdx]);
+      const handleTagCurrentPhoto = async (roomKey) => {
+        if (!profile?.is_admin || !onUpdateGallery || tagSaving) return;
+        const currentUrl = photos[photoIdx];
+        if (!currentUrl) return;
+        const nextUrl = withPhotoRoom(currentUrl, roomKey);
+        const nextGallery = photos.map((u, idx) => (idx === photoIdx ? nextUrl : u));
+        setTagSaving(true);
+        const ok = await onUpdateGallery(nextGallery);
+        setTagSaving(false);
+        if (ok) {
+          pushNotif(roomKey ? 'Photo tagged' : 'Tag cleared', roomKey ? `Photo #${photoIdx + 1} marked as ${ROOM_TAGS.find((t) => t.key === roomKey)?.label || roomKey}.` : `Cleared room tag on photo #${photoIdx + 1}.`, 'success', true);
+        }
+      };
       const amenities = Array.isArray(prop.amenities) ? prop.amenities : [];
       const estMove = movers.length > 0 ? Number(movers[0].base_rate_mwk) + 10 * Number(movers[0].per_km_rate_mwk) : 45000;
       const [budgetDepMonths, setBudgetDepMonths] = useState(
@@ -4033,7 +4224,20 @@
       return (
         <div className="fixed inset-0 z-50 bg-[#0D0417]/65 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div className="dd-surface rounded-t-[28px] sm:rounded-[28px] max-w-md w-full max-h-[92vh] overflow-y-auto shadow-2xl dd-sheet">
-            <div className="relative h-64">
+            <div
+              className="relative h-64 touch-pan-y select-none overflow-hidden"
+              onTouchStart={(e) => { touchStartXRef.current = e.touches && e.touches[0] ? e.touches[0].clientX : null; }}
+              onTouchEnd={(e) => {
+                const startX = touchStartXRef.current;
+                touchStartXRef.current = null;
+                if (startX === null || photos.length <= 1) return;
+                const endX = e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : startX;
+                const dx = endX - startX;
+                if (Math.abs(dx) > 42) {
+                  setPhotoIdx((i) => (dx < 0 ? (i + 1) % photos.length : (i - 1 + photos.length) % photos.length));
+                }
+              }}
+            >
               <img
                 decoding="async"
                 src={photos[photoIdx]}
@@ -4041,23 +4245,47 @@
                 style={{ viewTransitionName: photoIdx === 0 ? 'dd-hero-photo' : 'none' }}
                 className="w-full h-full object-cover"
               />
+              {/* Top-left Room Tag Icon Pill + Photo Counter */}
+              <div className="absolute top-3.5 left-3.5 flex items-center gap-1.5">
+                {activeRoomTag && (
+                  <span className="px-2.5 py-1.5 rounded-full bg-black/65 backdrop-blur-md text-white text-[11px] font-bold flex items-center gap-1.5 shadow">
+                    <RoomTagIcon roomKey={activeRoomTag.key} className="w-3.5 h-3.5 text-[#FCD34D]" />
+                    <span>{activeRoomTag.label}</span>
+                  </span>
+                )}
+                {photos.length > 1 && (
+                  <span className="px-2.5 py-1.5 rounded-full bg-black/55 backdrop-blur-md text-white text-[10px] font-extrabold shadow">
+                    {photoIdx + 1} / {photos.length}
+                  </span>
+                )}
+              </div>
               {photos.length > 1 && (
                 <>
                   <button
+                    type="button"
+                    aria-label="Previous photo"
                     onClick={() => setPhotoIdx((i) => (i - 1 + photos.length) % photos.length)}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 text-white font-bold"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/45 text-white font-bold backdrop-blur-sm active:scale-90 dd-spring"
                   >
                     ‹
                   </button>
                   <button
+                    type="button"
+                    aria-label="Next photo"
                     onClick={() => setPhotoIdx((i) => (i + 1) % photos.length)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 text-white font-bold"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/45 text-white font-bold backdrop-blur-sm active:scale-90 dd-spring"
                   >
                     ›
                   </button>
                   <div className="absolute bottom-3 inset-x-0 flex justify-center gap-1.5">
                     {photos.map((_, idx) => (
-                      <button key={idx} onClick={() => setPhotoIdx(idx)} className={`h-1.5 rounded-full transition-all ${idx === photoIdx ? 'w-5 bg-[#F8D299]' : 'w-1.5 bg-white/60'}`} />
+                      <button
+                        key={idx}
+                        type="button"
+                        aria-label={`Photo ${idx + 1}`}
+                        onClick={() => setPhotoIdx(idx)}
+                        className={`h-1.5 rounded-full transition-all duration-200 ${idx === photoIdx ? 'w-5 bg-[#F8D299]' : 'w-1.5 bg-white/60'}`}
+                      />
                     ))}
                   </div>
                 </>
@@ -4074,6 +4302,50 @@
                 </button>
               </div>
             </div>
+
+            {profile?.is_admin && (
+              <div className="px-4 pt-3 pb-1 border-b border-black/5 dark:border-white/10">
+                <div className="flex items-center justify-between gap-2 pb-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowTagEditor((v) => !v)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full dd-surface-alt text-[11px] font-bold"
+                  >
+                    <RoomTagIcon roomKey={activeRoomTag ? activeRoomTag.key : 'bedroom'} className="w-3.5 h-3.5 text-[#804A8A] dark:text-[#FCD34D]" />
+                    <span>{activeRoomTag ? `Tag: ${activeRoomTag.label} · Edit` : `Tag photo #${photoIdx + 1}`}</span>
+                  </button>
+                  <span className="text-[10px] opacity-55 font-semibold">Admin only</span>
+                </div>
+                {showTagEditor && (
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2.5">
+                    {ROOM_TAGS.map((rt) => (
+                      <button
+                        key={rt.key}
+                        type="button"
+                        disabled={tagSaving}
+                        onClick={() => handleTagCurrentPhoto(rt.key)}
+                        className={`px-2.5 py-1.5 rounded-full text-[10px] font-bold flex items-center gap-1 shrink-0 dd-spring ${
+                          activeRoomTag?.key === rt.key ? 'dd-plum-grad text-white' : 'dd-surface-alt opacity-85'
+                        }`}
+                      >
+                        <RoomTagIcon roomKey={rt.key} className="w-3 h-3" />
+                        <span>{rt.label}</span>
+                      </button>
+                    ))}
+                    {activeRoomTag && (
+                      <button
+                        type="button"
+                        disabled={tagSaving}
+                        onClick={() => handleTagCurrentPhoto(null)}
+                        className="px-2.5 py-1.5 rounded-full text-[10px] font-bold text-red-500 bg-red-500/10 shrink-0"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="p-6 space-y-4 text-sm">
               <div className="flex items-start justify-between gap-3">
@@ -5538,6 +5810,7 @@
       const [landlordPhone, setLandlordPhone] = useState(profile?.phone || '+265 ');
       const [bedroomsDifferent, setBedroomsDifferent] = useState(false);
       const [files, setFiles] = useState([]);
+      const [fileRoomTags, setFileRoomTags] = useState([]);
       const [thumbUrls, setThumbUrls] = useState([]);
       const [busy, setBusy] = useState(false);
 
@@ -5575,6 +5848,13 @@
         const [picked] = next.splice(idx, 1);
         next.unshift(picked);
         setFiles(next);
+        setFileRoomTags((prev) => {
+          const t = [...prev];
+          while (t.length < files.length) t.push('');
+          const [pt] = t.splice(idx, 1);
+          t.unshift(pt);
+          return t;
+        });
       };
 
       const autoTitle = propertyType === 'Student Dorm'
@@ -5622,7 +5902,8 @@
             if (upErr) throw upErr;
             uploadedPaths.push(path);
             const { data: pub } = sb.storage.from('property-photos').getPublicUrl(path);
-            uploadedUrls.push(pub.publicUrl);
+            const rTag = fileRoomTags[i] || '';
+            uploadedUrls.push(withPhotoRoom(pub.publicUrl, rTag));
           }
 
           const isAdminUser = !!(profile && profile.is_admin);
@@ -5914,25 +6195,35 @@
                 multiple
                 type="file"
                 accept="image/*"
-                onChange={(e) => setFiles(Array.from(e.target.files || []).slice(0, maxPhotos))}
+                onChange={(e) => { const picked = Array.from(e.target.files || []).slice(0, maxPhotos); setFiles(picked); setFileRoomTags(picked.map(() => '')); }}
                 className="w-full text-xs pt-1"
               />
               {thumbUrls.length > 0 && (
                 <div className="space-y-1">
                   <div className="text-[10px] font-semibold opacity-70">Tap any photo to set it as the Cover (front) image:</div>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                     {thumbUrls.map((u, i) => (
-                      <button
-                        key={u}
-                        type="button"
-                        onClick={() => makeCover(i)}
-                        className={`relative aspect-square rounded-xl overflow-hidden border-2 dd-spring ${i === 0 ? 'border-[#F59E51] ring-2 ring-[#F59E51]/40' : 'border-transparent opacity-80 hover:opacity-100'}`}
-                      >
-                        <img decoding="async" src={u} alt={`Upload ${i + 1}`} className="w-full h-full object-cover" />
-                        <span className={`absolute bottom-1 left-1 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${i === 0 ? 'dd-amber-grad text-[#1A0426]' : 'bg-black/65 text-white'}`}>
-                          {i === 0 ? 'Cover' : `#${i + 1}`}
-                        </span>
-                      </button>
+                      <div key={u} className="space-y-1">
+                        <button
+                          type="button"
+                          onClick={() => makeCover(i)}
+                          className={`relative w-full aspect-square rounded-xl overflow-hidden border-2 dd-spring ${i === 0 ? 'border-[#F59E51] ring-2 ring-[#F59E51]/40' : 'border-transparent opacity-85 hover:opacity-100'}`}
+                        >
+                          <img decoding="async" src={u} alt={`Upload ${i + 1}`} className="w-full h-full object-cover" />
+                          <span className={`absolute bottom-1 left-1 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold ${i === 0 ? 'dd-amber-grad text-[#1A0426]' : 'bg-black/65 text-white'}`}>
+                            {i === 0 ? 'Cover' : `#${i + 1}`}
+                          </span>
+                        </button>
+                        <select
+                          aria-label={`Optional room tag for photo ${i + 1}`}
+                          value={fileRoomTags[i] || ''}
+                          onChange={(e) => setFileRoomTags((prev) => { const next = [...prev]; next[i] = e.target.value; return next; })}
+                          className="w-full px-1.5 py-1 rounded-lg dd-input text-[10px] font-semibold"
+                        >
+                          <option value="">Tag (opt.)</option>
+                          {ROOM_TAGS.map((rt) => <option key={rt.key} value={rt.key}>{rt.label}</option>)}
+                        </select>
+                      </div>
                     ))}
                   </div>
                 </div>
@@ -7217,6 +7508,7 @@
       const loadList = () => {
         try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { return []; }
       };
+      const [hubTab, setHubTab] = useState('roommate'); // 'roommate' | 'temp_cover' | 'bonda'
       const [list, setList] = useState(loadList);
       const [showForm, setShowForm] = useState(false);
       const [cityFilter, setCityFilter] = useState('All Cities');
@@ -7230,6 +7522,10 @@
       const [budget, setBudget] = useState('');
       const [genderPref, setGenderPref] = useState('Same Gender Only');
       const [habit, setHabit] = useState('Quiet / Early');
+      const [roomType, setRoomType] = useState('Double Room');
+      const [dateFrom, setDateFrom] = useState('');
+      const [dateTo, setDateTo] = useState('');
+      const [matesCount, setMatesCount] = useState('2 mates');
       const [phoneDigits, setPhoneDigits] = useState('');
       const [verificationRef, setVerificationRef] = useState('');
       const [aboutNote, setAboutNote] = useState('');
@@ -7247,24 +7543,32 @@
           pushNotif('Check phone number', 'Enter 9 Malawi WhatsApp digits (e.g. 999123456).', 'error');
           return;
         }
-        if (applicantType === 'student' && verificationRef.trim().length < 4) {
+        if (hubTab === 'roommate' && applicantType === 'student' && verificationRef.trim().length < 4) {
           pushNotif('Student ID required', 'Enter your student ID/reg number for private verification (never shown publicly).', 'error');
+          return;
+        }
+        if (hubTab !== 'roommate' && (!dateFrom || !dateTo)) {
+          pushNotif('Dates required', 'Select the start and end dates for this stay.', 'error');
           return;
         }
         const entry = {
           id: genUid(),
+          post_type: hubTab,
           user_id: authUser.id,
           display_name: displayName.trim() || 'Student',
-          applicant_type: applicantType,
+          applicant_type: hubTab === 'roommate' ? applicantType : 'student',
           city,
           area: area.trim() || city,
           campus_or_role: campusOrRole.trim() || MALAWI_COLLEGES[0],
           budget_mwk: Math.max(0, Number(String(budget).replace(/\D/g, '')) || 0),
           gender_pref: genderPref,
           habit,
+          room_type: roomType,
+          date_from: dateFrom,
+          date_to: dateTo,
+          mates_count: matesCount,
           whatsapp_phone: '265' + cleanDigits,
-          about_note: aboutNote.trim().slice(0, 120),
-          // Never expose raw Student ID or reference publicly
+          about_note: aboutNote.trim().slice(0, 140),
           verification_status: 'pending',
           created_at: new Date().toISOString().split('T')[0]
         };
@@ -7272,27 +7576,63 @@
         setShowForm(false);
         setVerificationRef('');
         setAboutNote('');
-        pushNotif('Roommate profile posted!', 'Your ID/reference stays private for verification only.', 'success', true);
+        setDateFrom('');
+        setDateTo('');
+        pushNotif(
+          hubTab === 'bonda' ? 'Bonda post added!' : hubTab === 'temp_cover' ? 'Temp Cover posted!' : 'Roommate profile posted!',
+          'Your Student ID stays private. Note: local preview until shared SQL table is enabled.',
+          'success',
+          true
+        );
       };
 
       const filtered = list.filter((r) => {
+        const pt = r.post_type || 'roommate';
+        if (pt !== hubTab) return false;
         if (cityFilter !== 'All Cities' && r.city !== cityFilter) return false;
-        if (habitFilter !== 'All' && r.habit !== habitFilter) return false;
+        if (hubTab === 'roommate' && habitFilter !== 'All' && r.habit !== habitFilter) return false;
         return true;
       });
+
+      const tabMeta = {
+        roommate: { label: 'Roommates', btn: '+ Post Roommate Profile', empty: 'No roommate profiles yet', desc: 'Find a compatible student to share long-term rent.' },
+        temp_cover: { label: 'Temp Cover', btn: '+ Post Temp Cover', empty: 'No allocation covers yet', desc: 'Pass on your dorm space while away on allocation or clinical rotation.' },
+        bonda: { label: 'Bonda', btn: '+ Post Bonda Share', empty: 'No Bonda shares yet', desc: 'Short-term exam or transition share with existing roommates.' }
+      };
+      const curMeta = tabMeta[hubTab];
 
       return (
         <div className="fixed inset-0 z-50 bg-[#0D0417]/75 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
           <div className="dd-surface rounded-t-[28px] sm:rounded-[28px] max-w-md w-full max-h-[92vh] overflow-y-auto dd-sheet shadow-2xl">
-            <div className="p-5 flex justify-between items-start gap-2 dd-plum-grad text-white sticky top-0 z-10">
-              <div>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-white/20">Safety-First Matching</span>
-                <h3 className="font-display text-xl font-extrabold mt-1">Roommate Finder</h3>
-                <p className="text-[11px] opacity-85">Student IDs &amp; references stay private — never shown on cards.</p>
+            <div className="p-5 pb-4 dd-plum-grad text-white sticky top-0 z-10 space-y-3">
+              <div className="flex justify-between items-start gap-2">
+                <div>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-white/20">Student Noticeboard</span>
+                  <h3 className="font-display text-xl font-extrabold mt-1">Campus Hub</h3>
+                  <p className="text-[11px] opacity-85">{curMeta.desc}</p>
+                </div>
+                <button type="button" onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+                  <Icon name="close" className="w-4 h-4" />
+                </button>
               </div>
-              <button type="button" onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0">
-                <Icon name="close" className="w-4 h-4" />
-              </button>
+              <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-black/20">
+                {[
+                  { key: 'roommate', label: 'Roommates' },
+                  { key: 'temp_cover', label: 'Temp Cover' },
+                  { key: 'bonda', label: 'Bonda' }
+                ].map((t) => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => { setHubTab(t.key); setShowForm(false); }}
+                    className={`py-2 rounded-xl text-[11px] font-extrabold transition ${
+                      hubTab === t.key ? 'bg-[#F59E51] text-[#1A0426] shadow-sm' : 'text-white/80 hover:text-white'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="p-4 space-y-3.5">
@@ -7302,83 +7642,140 @@
                   onClick={() => setShowForm((v) => !v)}
                   className={`flex-1 py-2.5 rounded-full text-xs font-extrabold ${darkMode ? 'dd-amber-grad text-[#1A0426]' : 'dd-plum-grad text-white'}`}
                 >
-                  {showForm ? '← Back to Browse' : '+ Post Roommate Profile'}
+                  {showForm ? '← Back to Browse' : curMeta.btn}
                 </button>
               </div>
 
               {showForm ? (
                 <form onSubmit={submit} className="space-y-2.5 dd-surface-alt rounded-2xl p-3.5">
-                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-black/5 dark:bg-white/10">
-                    <button type="button" onClick={() => { setApplicantType('student'); setCampusOrRole(MALAWI_COLLEGES[0]); }} className={`py-2 rounded-lg text-[11px] font-extrabold ${applicantType === 'student' ? 'bg-white text-[#1A0426] shadow-sm' : 'opacity-70'}`}>
-                      Student (ID)
-                    </button>
-                    <button type="button" onClick={() => { setApplicantType('non_student'); setCampusOrRole(''); }} className={`py-2 rounded-lg text-[11px] font-extrabold ${applicantType === 'non_student' ? 'bg-white text-[#1A0426] shadow-sm' : 'opacity-70'}`}>
-                      Non-Student
-                    </button>
-                  </div>
+                  {hubTab === 'roommate' && (
+                    <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-black/5 dark:bg-white/10">
+                      <button type="button" onClick={() => { setApplicantType('student'); setCampusOrRole(MALAWI_COLLEGES[0]); }} className={`py-2 rounded-lg text-[11px] font-extrabold ${applicantType === 'student' ? 'bg-white text-[#1A0426] shadow-sm' : 'opacity-70'}`}>
+                        Student (ID)
+                      </button>
+                      <button type="button" onClick={() => { setApplicantType('non_student'); setCampusOrRole(''); }} className={`py-2 rounded-lg text-[11px] font-extrabold ${applicantType === 'non_student' ? 'bg-white text-[#1A0426] shadow-sm' : 'opacity-70'}`}>
+                        Non-Student
+                      </button>
+                    </div>
+                  )}
                   <input required placeholder="First name / Display name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="w-full px-3 py-2 rounded-xl dd-input text-xs" />
                   <div className="grid grid-cols-2 gap-2">
                     <select value={city} onChange={(e) => setCity(e.target.value)} className="px-3 py-2 rounded-xl dd-input text-xs">
                       {MALAWI_CITIES.filter((c) => c !== 'All Cities').map((c) => <option key={c}>{c}</option>)}
                     </select>
-                    <input placeholder="Area (e.g. Matawale)" value={area} onChange={(e) => setArea(e.target.value)} className="px-3 py-2 rounded-xl dd-input text-xs" />
+                    <input placeholder={hubTab === 'roommate' ? 'Area (e.g. Matawale)' : 'Hostel / Block'} value={area} onChange={(e) => setArea(e.target.value)} className="px-3 py-2 rounded-xl dd-input text-xs" />
                   </div>
-                  {applicantType === 'student' ? (
+                  {(hubTab !== 'roommate' || applicantType === 'student') ? (
                     <select value={campusOrRole} onChange={(e) => setCampusOrRole(e.target.value)} className="w-full px-3 py-2 rounded-xl dd-input text-xs">
                       {MALAWI_COLLEGES.map((col) => <option key={col}>{col}</option>)}
                     </select>
                   ) : (
                     <input required placeholder="Work / Occupation (e.g. Nurse, Analyst)" value={campusOrRole} onChange={(e) => setCampusOrRole(e.target.value)} className="w-full px-3 py-2 rounded-xl dd-input text-xs" />
                   )}
-                  <input
-                    required
-                    placeholder={applicantType === 'student' ? 'Student ID / Reg # (kept private for verification)' : 'Employer / Reference contact (kept private)'}
-                    value={verificationRef}
-                    onChange={(e) => setVerificationRef(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl dd-input text-xs"
-                  />
+
+                  {hubTab !== 'roommate' && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-[10px] font-bold opacity-65 block mb-0.5">From date</label>
+                        <input required type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-full px-2.5 py-2 rounded-xl dd-input text-xs" />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold opacity-65 block mb-0.5">To date</label>
+                        <input required type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-full px-2.5 py-2 rounded-xl dd-input text-xs" />
+                      </div>
+                    </div>
+                  )}
+
+                  {hubTab !== 'roommate' && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <select value={roomType} onChange={(e) => setRoomType(e.target.value)} className="px-3 py-2 rounded-xl dd-input text-xs">
+                        <option>Single Room</option>
+                        <option>Double Room</option>
+                        <option>Triple Room</option>
+                        <option>Shared Hostel</option>
+                      </select>
+                      {hubTab === 'bonda' ? (
+                        <select value={matesCount} onChange={(e) => setMatesCount(e.target.value)} className="px-3 py-2 rounded-xl dd-input text-xs">
+                          <option>1 mate</option>
+                          <option>2 mates</option>
+                          <option>3 mates</option>
+                        </select>
+                      ) : (
+                        <select value={genderPref} onChange={(e) => setGenderPref(e.target.value)} className="px-3 py-2 rounded-xl dd-input text-xs">
+                          <option>Same Gender Only</option>
+                          <option>Any Gender</option>
+                        </select>
+                      )}
+                    </div>
+                  )}
+
+                  {hubTab === 'roommate' && (
+                    <input
+                      required
+                      placeholder={applicantType === 'student' ? 'Student ID / Reg # (kept private)' : 'Employer / Reference (kept private)'}
+                      value={verificationRef}
+                      onChange={(e) => setVerificationRef(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl dd-input text-xs"
+                    />
+                  )}
+
                   <div className="grid grid-cols-2 gap-2">
-                    <input required type="number" min="1" placeholder="Budget share (MWK)" value={budget} onChange={(e) => setBudget(e.target.value)} className="px-3 py-2 rounded-xl dd-input text-xs" />
-                    <select value={genderPref} onChange={(e) => setGenderPref(e.target.value)} className="px-3 py-2 rounded-xl dd-input text-xs">
-                      <option>Same Gender Only</option>
-                      <option>Any Gender</option>
-                    </select>
+                    <input required type="number" min="1" placeholder={hubTab === 'roommate' ? 'Budget share (MWK)' : 'Cost share (MWK)'} value={budget} onChange={(e) => setBudget(e.target.value)} className="px-3 py-2 rounded-xl dd-input text-xs" />
+                    {hubTab === 'roommate' ? (
+                      <select value={genderPref} onChange={(e) => setGenderPref(e.target.value)} className="px-3 py-2 rounded-xl dd-input text-xs">
+                        <option>Same Gender Only</option>
+                        <option>Any Gender</option>
+                      </select>
+                    ) : (
+                      <select value={habit} onChange={(e) => setHabit(e.target.value)} className="px-3 py-2 rounded-xl dd-input text-xs">
+                        <option>Quiet / Exam Study</option>
+                        <option>Flexible</option>
+                        <option>Early Riser</option>
+                        <option>No Smoking</option>
+                      </select>
+                    )}
                   </div>
-                  <select value={habit} onChange={(e) => setHabit(e.target.value)} className="w-full px-3 py-2 rounded-xl dd-input text-xs">
-                    <option>Quiet / Early</option>
-                    <option>Flexible</option>
-                    <option>Night Owl</option>
-                    <option>No Smoking</option>
-                  </select>
+
+                  {hubTab === 'roommate' && (
+                    <select value={habit} onChange={(e) => setHabit(e.target.value)} className="w-full px-3 py-2 rounded-xl dd-input text-xs">
+                      <option>Quiet / Early</option>
+                      <option>Flexible</option>
+                      <option>Night Owl</option>
+                      <option>No Smoking</option>
+                    </select>
+                  )}
+
                   <div className="flex items-center gap-2 px-3 py-2 rounded-xl dd-input">
                     <span className="text-xs font-extrabold opacity-70">+265</span>
                     <input required type="tel" inputMode="numeric" placeholder="999 123 456" value={phoneDigits} onChange={(e) => setPhoneDigits(e.target.value)} className="flex-1 bg-transparent outline-none text-xs" />
                   </div>
-                  <input placeholder="Short intro (optional)" maxLength={120} value={aboutNote} onChange={(e) => setAboutNote(e.target.value)} className="w-full px-3 py-2 rounded-xl dd-input text-xs" />
+                  <input placeholder={hubTab === 'bonda' ? 'Note (e.g. exam week, bring mattress)' : 'Short intro (optional)'} maxLength={140} value={aboutNote} onChange={(e) => setAboutNote(e.target.value)} className="w-full px-3 py-2 rounded-xl dd-input text-xs" />
                   <button type="submit" className={`w-full py-3 rounded-full text-xs font-extrabold ${darkMode ? 'dd-amber-grad text-[#1A0426]' : 'dd-plum-grad text-white'}`}>
-                    Publish Roommate Profile
+                    Publish {curMeta.label} Post
                   </button>
                 </form>
               ) : (
                 <>
-                  <div className="flex gap-2 overflow-x-auto pb-1">
+                  <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
                     {MALAWI_CITIES.map((c) => (
                       <button key={c} type="button" onClick={() => setCityFilter(c)} className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap ${cityFilter === c ? 'dd-plum-grad text-white' : 'dd-surface-alt opacity-75'}`}>
                         {c}
                       </button>
                     ))}
                   </div>
-                  <div className="flex gap-1.5 overflow-x-auto pb-1">
-                    {['All', 'Quiet / Early', 'Flexible', 'Night Owl', 'No Smoking'].map((h) => (
-                      <button key={h} type="button" onClick={() => setHabitFilter(h)} className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap ${habitFilter === h ? 'bg-amber-500 text-[#1A0426]' : 'dd-surface-alt opacity-70'}`}>
-                        {h}
-                      </button>
-                    ))}
-                  </div>
+                  {hubTab === 'roommate' && (
+                    <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                      {['All', 'Quiet / Early', 'Flexible', 'Night Owl', 'No Smoking'].map((h) => (
+                        <button key={h} type="button" onClick={() => setHabitFilter(h)} className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap ${habitFilter === h ? 'bg-amber-500 text-[#1A0426]' : 'dd-surface-alt opacity-70'}`}>
+                          {h}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {filtered.length === 0 ? (
                     <div className="dd-surface-alt rounded-2xl p-6 text-center space-y-1.5">
-                      <div className="text-sm font-bold">No roommate profiles yet</div>
-                      <div className="text-[11px] opacity-65">Tap <strong>+ Post Roommate Profile</strong> to list your budget &amp; campus preferences.</div>
+                      <div className="text-sm font-bold">{curMeta.empty}</div>
+                      <div className="text-[11px] opacity-65">Tap <strong>{curMeta.btn}</strong> to post details &amp; dates.</div>
                     </div>
                   ) : (
                     <div className="space-y-2.5">
@@ -7389,19 +7786,22 @@
                               <div className="font-bold text-sm">{r.display_name}</div>
                               <div className="text-[11px] opacity-70">{r.area}, {r.city} · {r.campus_or_role}</div>
                             </div>
-                            <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-amber-500/15 text-amber-600 dark:text-[#FCD34D]">
-                              {r.applicant_type === 'student' ? 'Student · Pending ID' : 'Pending Check'}
+                            <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-amber-500/15 text-amber-600 dark:text-[#FCD34D] shrink-0">
+                              {r.post_type === 'bonda' ? 'Bonda Share' : r.post_type === 'temp_cover' ? 'Temp Cover' : 'Pending Check'}
                             </span>
                           </div>
                           <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
-                            <span className="px-2 py-0.5 rounded-full dd-surface">{formatMWK(r.budget_mwk)}/mo</span>
-                            <span className="px-2 py-0.5 rounded-full dd-surface">{r.gender_pref}</span>
+                            <span className="px-2 py-0.5 rounded-full dd-surface">{formatMWK(r.budget_mwk)}{r.post_type === 'roommate' || !r.post_type ? '/mo' : ''}</span>
+                            {r.room_type && r.post_type && r.post_type !== 'roommate' && <span className="px-2 py-0.5 rounded-full dd-surface">{r.room_type}</span>}
+                            {r.mates_count && r.post_type === 'bonda' && <span className="px-2 py-0.5 rounded-full dd-surface">With {r.mates_count}</span>}
+                            {r.date_from && r.date_to && <span className="px-2 py-0.5 rounded-full bg-[#10B981]/15 text-[#10B981]">{r.date_from} → {r.date_to}</span>}
+                            {(!r.post_type || r.post_type === 'roommate') && <span className="px-2 py-0.5 rounded-full dd-surface">{r.gender_pref}</span>}
                             <span className="px-2 py-0.5 rounded-full dd-surface">{r.habit}</span>
                           </div>
                           {r.about_note && <p className="text-[11px] opacity-80">{r.about_note}</p>}
                           <div className="flex gap-2 pt-0.5">
                             <a
-                              href={`https://wa.me/${r.whatsapp_phone}?text=${encodeURIComponent(`Hi ${r.display_name}, I saw your roommate profile on DingDong Malawi (${r.city}, ${formatMWK(r.budget_mwk)}/mo).`)}`}
+                              href={`https://wa.me/${r.whatsapp_phone}?text=${encodeURIComponent(`Hi ${r.display_name}, I saw your ${r.post_type === 'bonda' ? 'Bonda' : r.post_type === 'temp_cover' ? 'Temp Cover' : 'roommate'} post on DingDong Malawi (${r.city}).`)}`}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="flex-1 py-2 rounded-full bg-[#25D366] text-white text-[11px] font-extrabold text-center"
@@ -7420,6 +7820,9 @@
                   )}
                 </>
               )}
+              <p className="text-[10px] text-center opacity-55 pt-1">
+                Arranged directly between students · Follow your campus residence rules.
+              </p>
             </div>
           </div>
         </div>
