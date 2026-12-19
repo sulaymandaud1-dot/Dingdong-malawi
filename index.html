@@ -502,7 +502,7 @@
     };
     const stripBookingFeeTags = (list) => (
       Array.isArray(list)
-        ? list.filter((a) => typeof a === 'string' && a !== 'No Booking Fee' && !a.startsWith('Booking Fee:') && !a.startsWith('MapPin:'))
+        ? list.filter((a) => typeof a === 'string' && a !== 'No Booking Fee' && !a.startsWith('Booking Fee:') && !a.startsWith('MapPin:') && !a.startsWith('DDProof:'))
         : []
     );
 
@@ -682,20 +682,111 @@
     const VEHICLE_CATEGORIES = Object.keys(VEHICLE_CATALOG);
     const VEHICLE_TYPES = Object.entries(VEHICLE_CATALOG).flatMap(([cat, models]) => models.map((m) => `${cat} · ${m}`));
     const CITY_COORDS = {
-      Lilongwe: { lat: -13.9626, lon: 33.7741 },
+      Balaka: { lat: -14.9793, lon: 34.9558 },
       Blantyre: { lat: -15.7861, lon: 35.0058 },
-      Zomba: { lat: -15.3859, lon: 35.3188 },
-      Mzuzu: { lat: -11.4656, lon: 34.0207 }
+      Chikwawa: { lat: -16.0335, lon: 34.8009 },
+      Chiradzulu: { lat: -15.6746, lon: 35.1407 },
+      Chitipa: { lat: -9.7024, lon: 33.2697 },
+      Dedza: { lat: -14.3779, lon: 34.3332 },
+      Dowa: { lat: -13.6540, lon: 33.9375 },
+      Karonga: { lat: -9.9333, lon: 33.9333 },
+      Kasungu: { lat: -13.0333, lon: 33.4833 },
+      Likoma: { lat: -12.0600, lon: 34.7361 },
+      Lilongwe: { lat: -13.9626, lon: 33.7741 },
+      Machinga: { lat: -15.1685, lon: 35.3000 },
+      Mangochi: { lat: -14.4782, lon: 35.2645 },
+      Mchinji: { lat: -13.7984, lon: 32.8802 },
+      Mulanje: { lat: -16.0316, lon: 35.5000 },
+      Mwanza: { lat: -15.6026, lon: 34.5248 },
+      Mzimba: { lat: -11.9000, lon: 33.6000 },
+      Mzuzu: { lat: -11.4656, lon: 34.0207 },
+      Neno: { lat: -15.3981, lon: 34.6534 },
+      'Nkhata Bay': { lat: -11.6066, lon: 34.2907 },
+      Nkhotakota: { lat: -12.9274, lon: 34.2961 },
+      Nsanje: { lat: -16.9200, lon: 35.2620 },
+      Ntcheu: { lat: -14.8203, lon: 34.6359 },
+      Ntchisi: { lat: -13.3688, lon: 34.0000 },
+      Phalombe: { lat: -15.8063, lon: 35.6507 },
+      Rumphi: { lat: -11.0186, lon: 33.8575 },
+      Salima: { lat: -13.7804, lon: 34.4587 },
+      Thyolo: { lat: -16.0677, lon: 35.1405 },
+      Zomba: { lat: -15.3859, lon: 35.3188 }
     };
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const toRad = (v) => (v * Math.PI) / 180;
+      const R = 6371;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
     function nearestMalawiCity(lat, lon) {
       let best = 'Lilongwe';
       let bestDist = Infinity;
       Object.entries(CITY_COORDS).forEach(([city, c]) => {
-        const d = Math.hypot(lat - c.lat, lon - c.lon);
+        const d = haversineKm(lat, lon, c.lat, c.lon);
         if (d < bestDist) { bestDist = d; best = city; }
       });
       return best;
     }
+    // DingDong Proof-of-Space Phase 1 (zero-SQL live presence code + GPS district check)
+    const genProofCode = () => {
+      const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+      const arr = new Uint8Array(4);
+      if (window.crypto && window.crypto.getRandomValues) {
+        window.crypto.getRandomValues(arr);
+      } else {
+        for (let i = 0; i < 4; i++) arr[i] = Math.floor(Math.random() * 256);
+      }
+      return 'DD-' + Array.from(arr).map((b) => chars[b % chars.length]).join('');
+    };
+    const isProofPhotoUrl = (url) => /#proof=/i.test(String(url || ''));
+    const getProofCodeFromUrl = (url) => {
+      const m = String(url || '').match(/#proof=([A-Z0-9-]+)/i);
+      return m ? m[1].toUpperCase() : null;
+    };
+    const withProofPhotoTag = (url, code) => {
+      const base = stripPhotoHash(url);
+      if (!base || !code) return base;
+      return `${base}#proof=${String(code).toUpperCase()}`;
+    };
+    const extractCoordsFromMapUrl = (url) => {
+      const m = String(url || '').match(/[?&](?:q|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/);
+      if (!m) return null;
+      return { lat: parseFloat(m[1]), lon: parseFloat(m[2]) };
+    };
+    const evaluateGpsDistrictMatch = (district, lat, lon, accuracyM = null) => {
+      const target = CITY_COORDS[district];
+      if (!target || typeof lat !== 'number' || typeof lon !== 'number') {
+        return { status: 'none', km: null, nearest: null, acc: accuracyM };
+      }
+      const km = Math.round(haversineKm(lat, lon, target.lat, target.lon));
+      const nearest = nearestMalawiCity(lat, lon);
+      const acc = typeof accuracyM === 'number' && !Number.isNaN(accuracyM) ? Math.round(accuracyM) : null;
+      if (acc !== null && acc > 5000) {
+        return { status: 'coarse', km, nearest, acc };
+      }
+      if (km <= 45) return { status: 'match', km, nearest, acc };
+      return { status: 'mismatch', km, nearest, acc };
+    };
+    const parseProofMeta = (amenities) => {
+      if (!Array.isArray(amenities)) return null;
+      const raw = amenities.find((a) => typeof a === 'string' && a.startsWith('DDProof:'));
+      if (!raw) return null;
+      const parts = raw.slice('DDProof:'.length).split('|');
+      const meta = { code: parts[0] || '', gps: 'none', km: null, acc: null, fresh: 'unknown', dist: '', nearest: '' };
+      parts.slice(1).forEach((seg) => {
+        const [k, v] = seg.split('=');
+        if (!k || v === undefined) return;
+        if (k === 'gps') meta.gps = v;
+        if (k === 'km') meta.km = Number(v);
+        if (k === 'acc') meta.acc = Number(v);
+        if (k === 'fresh') meta.fresh = v;
+        if (k === 'dist') meta.dist = v;
+        if (k === 'near') meta.nearest = v;
+      });
+      return meta;
+    };
     // =========================================================================
     // --- HELPERS & FORMATTING (MWK Currency, Image Compression, URLs) ---
     // =========================================================================
@@ -1091,21 +1182,28 @@
       return <img decoding="async" src={resolvedUrl} alt={alt} loading="lazy" onError={handleError} className={className} style={style} />;
     }
 
-    function PropertyCard3D({ prop, index, isSaved, isComparing, isExpanding = false, avgRating, searchRoom = null, onToggleSave, onToggleCompare, onPeek, onClick }) {
+    function PropertyCard3D({ prop, index, isSaved, isComparing, isExpanding = false, avgRating, searchRoom = null, onToggleSave, onToggleCompare, onHide, onPeek, onClick }) {
       const cardRef = useRef(null);
       const holdTimer = useRef(null);
       const heldRef = useRef(false);
+      const swipeStartRef = useRef(null);
+      const swipedRef = useRef(false);
+      const [swipeX, setSwipeX] = useState(0);
+      const [isSwiping, setIsSwiping] = useState(false);
       const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50, active: false });
       const [imgFailed, setImgFailed] = useState(false);
-      const cardGallery = Array.isArray(prop.gallery_urls) ? prop.gallery_urls.filter(Boolean) : (Array.isArray(prop.photos) ? prop.photos.filter(Boolean) : []);
+      const rawCardGallery = Array.isArray(prop.gallery_urls) ? prop.gallery_urls.filter(Boolean) : (Array.isArray(prop.photos) ? prop.photos.filter(Boolean) : []);
+      const cardGallery = rawCardGallery.filter((u) => !isProofPhotoUrl(u));
       const matchedRoomIdx = searchRoom ? findRoomPhotoIndex(cardGallery, searchRoom.key) : -1;
+      const safePrimaryImg = prop.image_url && !isProofPhotoUrl(prop.image_url) ? prop.image_url : '';
       const coverSrc = (matchedRoomIdx >= 0 ? cardGallery[matchedRoomIdx] : null)
-        || prop.image_url
+        || safePrimaryImg
         || cardGallery[0]
         || '';
       const coverRoomTag = getPhotoRoom(coverSrc);
 
       const handleMove = (e) => {
+        if (isSwiping) return;
         const el = cardRef.current;
         if (!el) return;
         const rect = el.getBoundingClientRect();
@@ -1126,9 +1224,71 @@
         if (holdTimer.current) { clearTimeout(holdTimer.current); holdTimer.current = null; }
       };
 
+      const onSwipeTouchStart = (e) => {
+        if (!onHide || !e.touches || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        swipeStartRef.current = { x: t.clientX, y: t.clientY, time: Date.now(), locked: false };
+        swipedRef.current = false;
+      };
+      const onSwipeTouchMove = (e) => {
+        const s = swipeStartRef.current;
+        if (!s || !onHide || !e.touches || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        const dx = t.clientX - s.x;
+        const dy = t.clientY - s.y;
+        if (!s.locked) {
+          if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) {
+            swipeStartRef.current = null;
+            return;
+          }
+          if (dx < -14 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+            s.locked = true;
+            cancelHold();
+            resetTilt();
+            setIsSwiping(true);
+          } else {
+            return;
+          }
+        }
+        if (s.locked) {
+          swipedRef.current = true;
+          setSwipeX(Math.max(-165, Math.min(0, dx)));
+        }
+      };
+      const onSwipeTouchEnd = () => {
+        const s = swipeStartRef.current;
+        swipeStartRef.current = null;
+        if (!s || !s.locked) { setIsSwiping(false); setSwipeX(0); return; }
+        const elapsed = Math.max(1, Date.now() - s.time);
+        const shouldHide = swipeX <= -90 || (swipeX <= -58 && elapsed < 260);
+        setIsSwiping(false);
+        if (shouldHide && onHide) {
+          setSwipeX(-320);
+          setTimeout(() => { setSwipeX(0); onHide(prop); }, 140);
+        } else {
+          setSwipeX(0);
+        }
+        setTimeout(() => { swipedRef.current = false; }, 120);
+      };
+
       const amenities = stripBookingFeeTags(prop.amenities);
 
       return (
+        <div className="relative rounded-[28px] overflow-hidden">
+          {onHide && (
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 rounded-[28px] bg-gradient-to-l from-[#991B1B] via-[#B91C1C]/90 to-[#7F1D1D]/80 flex items-center justify-end pr-6 text-white transition-opacity duration-150"
+              style={{ opacity: swipeX < -8 ? Math.min(1, Math.abs(swipeX) / 85) : 0 }}
+            >
+              <div className="flex flex-col items-center gap-1 select-none">
+                <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6M14 11v6" />
+                </svg>
+                <span className="text-[11px] font-extrabold tracking-wide">{swipeX <= -90 ? 'Release to Bin' : 'Move to Bin'}</span>
+              </div>
+            </div>
+          )}
         <article
           ref={cardRef}
           onMouseMove={handleMove}
@@ -1136,13 +1296,20 @@
           onPointerDown={startHold}
           onPointerUp={cancelHold}
           onPointerCancel={cancelHold}
-          onClick={() => { if (!heldRef.current) onClick(); }}
+          onTouchStart={onSwipeTouchStart}
+          onTouchMove={onSwipeTouchMove}
+          onTouchEnd={onSwipeTouchEnd}
+          onTouchCancel={onSwipeTouchEnd}
+          onClick={() => { if (!heldRef.current && !swipedRef.current) onClick(); }}
           style={{
             animationDelay: `${index * 45}ms`,
-            transform: tilt.active
-              ? `perspective(900px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) translateY(-4px)`
-              : 'perspective(900px) rotateX(0deg) rotateY(0deg)',
-            transition: tilt.active ? 'transform 0.1s ease-out' : 'transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)'
+            touchAction: isSwiping ? 'none' : 'pan-y',
+            transform: isSwiping || swipeX !== 0
+              ? `translateX(${swipeX}px)`
+              : tilt.active
+                ? `perspective(900px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) translateY(-4px)`
+                : 'perspective(900px) rotateX(0deg) rotateY(0deg)',
+            transition: isSwiping ? 'none' : (tilt.active ? 'transform 0.1s ease-out' : 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)')
           }}
           className={`dd-card group relative h-80 rounded-[28px] overflow-hidden bg-[#1A0426] shadow-[var(--dd-shadow)] cursor-pointer select-none ${
             isComparing ? 'ring-2 ring-[#10B981]' : ''
@@ -1230,6 +1397,7 @@
             </div>
           </div>
         </article>
+        </div>
       );
     }
 
@@ -1594,6 +1762,10 @@
       const [favorites, setFavorites] = useState(() => {
         try { return JSON.parse(localStorage.getItem('dd_favorites') || '[]'); } catch { return []; }
       });
+      const [hiddenIds, setHiddenIds] = useState(() => {
+        try { return JSON.parse(localStorage.getItem('dd_hidden_v1') || '[]'); } catch { return []; }
+      });
+      const [showBinModal, setShowBinModal] = useState(false);
       const [config, setConfig] = useState({ viewing_fee_mwk: 5000 });
       const [loading, setLoading] = useState(true);
 
@@ -1623,6 +1795,13 @@
       const [dashTab, setDashTab] = useState('bookings');
       const [showRoommates, setShowRoommates] = useState(false);
       const [undoToast, setUndoToast] = useState(null);
+      const [exitToast, setExitToast] = useState(false);
+      const lastBackTimeRef = useRef(0);
+      const allowRealExitRef = useRef(false);
+      const savedScrollYRef = useRef(0);
+      const addFormBackRef = useRef(null);
+      const hasOpenOverlayRef = useRef(false);
+      const backStateRef = useRef({});
       const undoTimerRef = useRef(null);
       const undoPendingCommitRef = useRef(null);
       const triggerUndoToast = (message, onUndo, onCommit, durationMs = 5000) => {
@@ -1941,7 +2120,7 @@
       }, [selectedCity, activeTab]);
 
       const onPullTouchStart = (e) => {
-        if (activeTab !== 'discover' || isRefreshing) return;
+        if (activeTab !== 'discover' || isRefreshing || hasOpenOverlayRef.current) return;
         if (window.scrollY > 2) return;
         if (e.touches && e.touches.length === 1) {
           pullStartYRef.current = e.touches[0].clientY;
@@ -2071,6 +2250,8 @@
       };
 
       const closePropertySmooth = () => {
+        const restoreY = savedScrollYRef.current;
+        if (restoreY > 0) setTimeout(() => window.scrollTo({ top: restoreY, behavior: 'auto' }), 60);
         const closingId = selectedProperty?.id || null;
         if (closingId && canRunViewTransition()) {
           try { activeVtRef.current?.skipTransition?.(); } catch {}
@@ -2114,6 +2295,27 @@
       useEffect(() => {
         try { localStorage.setItem('dd_favorites', JSON.stringify(favorites)); } catch {}
       }, [favorites]);
+      useEffect(() => {
+        try { localStorage.setItem('dd_hidden_v1', JSON.stringify(hiddenIds)); } catch {}
+      }, [hiddenIds]);
+      const hideListing = (prop) => {
+        if (!prop || !prop.id) return;
+        const pid = prop.id;
+        setHiddenIds((prev) => (prev.includes(pid) ? prev : [...prev, pid]));
+        triggerUndoToast(
+          `Moved "${prop.title || 'listing'}" to Bin`,
+          () => setHiddenIds((prev) => prev.filter((x) => x !== pid)),
+          null
+        );
+      };
+      const restoreListing = (id) => {
+        setHiddenIds((prev) => prev.filter((x) => x !== id));
+      };
+      const restoreAllHidden = () => {
+        setHiddenIds([]);
+        setShowBinModal(false);
+        pushNotif('Bin cleared', 'All hidden homes are back in Discover.', 'success', true);
+      };
 
       useEffect(() => {
         const initTimer = setTimeout(() => setSweepKey((k) => k + 1), 2200);
@@ -2121,6 +2323,110 @@
         return () => { clearTimeout(initTimer); clearInterval(interval); };
       }, []);
 
+
+      // Keep latest navigation/modal state available to single popstate & Escape listener
+      const hasAnyOverlay = Boolean(
+        reviewBooking || activePass || showInstallModal || showLegalModal || showRoommates ||
+        editingProperty || selectedProperty || peekProp || showAuth || showResetPassword ||
+        showAccountMenu, showBinModal
+      );
+      hasOpenOverlayRef.current = hasAnyOverlay;
+      backStateRef.current = {
+        reviewBooking, activePass, showInstallModal, showLegalModal, showRoommates,
+        editingProperty, selectedProperty, peekProp, showAuth, showResetPassword,
+        showAccountMenu, showBinModal, activeTab
+      };
+
+      // Capture scroll Y whenever a listing modal opens on Discover
+      useEffect(() => {
+        if (selectedProperty && activeTab === 'discover') {
+          savedScrollYRef.current = window.scrollY || 0;
+        }
+      }, [selectedProperty, activeTab]);
+
+      // Hierarchical Back Gesture (Android swipe/button + Desktop Escape) with Double-Back Exit
+      useEffect(() => {
+        const handleStepBack = (fromPopstate) => {
+          const st = backStateRef.current;
+          // 1. Close topmost open modal/sheet first
+          if (st.reviewBooking) { setReviewBooking(null); return true; }
+          if (st.activePass) { setActivePass(null); return true; }
+          if (st.showInstallModal) { setShowInstallModal(false); return true; }
+          if (st.showLegalModal) { setShowLegalModal(null); return true; }
+          if (st.showRoommates) { setShowRoommates(false); return true; }
+          if (st.editingProperty) { setEditingProperty(null); return true; }
+          if (st.selectedProperty) {
+            const restoreY = savedScrollYRef.current;
+            setSelectedProperty(null);
+            if (restoreY > 0) setTimeout(() => window.scrollTo({ top: restoreY, behavior: 'auto' }), 40);
+            return true;
+          }
+          if (st.peekProp) { setPeekProp(null); return true; }
+          if (st.showAuth) { setShowAuth(false); return true; }
+          if (st.showResetPassword) { setShowResetPassword(false); return true; }
+          if (st.showBinModal) { setShowBinModal(false); return true; }
+          if (st.showAccountMenu) { setShowAccountMenu(false); return true; }
+
+          // For Escape key, only dismiss overlays — do not change tabs
+          if (!fromPopstate) return false;
+
+          // 2. Step back inside AddPropertyForm 3-step wizard (keeps selected files in RAM, 0 DB bytes)
+          if (st.activeTab === 'list' && addFormBackRef.current && addFormBackRef.current()) {
+            return true;
+          }
+
+          // 3. Return from any secondary tab to Discover (Home)
+          if (st.activeTab !== 'discover') {
+            setActiveTab('discover');
+            return true;
+          }
+
+          // 4. Already on Discover with nothing open: Double-Back to exit
+          const now = Date.now();
+          if (now - lastBackTimeRef.current < 2000) {
+            allowRealExitRef.current = true;
+            setExitToast(false);
+            window.history.back();
+            return false;
+          }
+          lastBackTimeRef.current = now;
+          setExitToast(true);
+          setTimeout(() => setExitToast(false), 2000);
+          return true;
+        };
+
+        // Push one sentinel history entry (never touch OAuth/recovery URL hashes)
+        const curHash = window.location.hash || '';
+        const isAuthCallback = curHash.includes('access_token') || curHash.includes('type=recovery') || curHash.includes('error');
+        if (!isAuthCallback) {
+          try {
+            window.history.pushState({ ddGuard: true }, '', window.location.href);
+          } catch {}
+        }
+
+        const onPopState = () => {
+          if (allowRealExitRef.current) return;
+          const handled = handleStepBack(true);
+          if (handled) {
+            try {
+              window.history.pushState({ ddGuard: true }, '', window.location.href);
+            } catch {}
+          }
+        };
+
+        const onKeyDown = (e) => {
+          if (e.key === 'Escape') {
+            handleStepBack(false);
+          }
+        };
+
+        window.addEventListener('popstate', onPopState);
+        window.addEventListener('keydown', onKeyDown);
+        return () => {
+          window.removeEventListener('popstate', onPopState);
+          window.removeEventListener('keydown', onKeyDown);
+        };
+      }, []);
 
       // Realtime Live Presence (tracks active tabs; visible ONLY to Master Admin)
       useEffect(() => {
@@ -2524,6 +2830,7 @@
           const typeOk = selectedType === 'All Types' || p.property_type === selectedType;
           const price = Number(p.price_mwk) || 0;
           const budgetOk = price >= budgetRange[0] && price <= budgetRange[1];
+          const notHidden = !hiddenIds.includes(p.id);
           const savedOk = !showSavedOnly || favorites.includes(p.id);
           const amenities = Array.isArray(p.amenities) ? p.amenities : [];
           const amenityOk = matchesAmenityOption(amenities, selectedAmenities);
@@ -2532,14 +2839,14 @@
           const gallery = Array.isArray(p.gallery_urls) ? p.gallery_urls : [];
           const roomMatch = activeSearchRoom ? findRoomPhotoIndex(gallery, activeSearchRoom.key) >= 0 : false;
           const qOk = !q || roomMatch || (p.title || '').toLowerCase().includes(q) || (p.area || '').toLowerCase().includes(q) || (p.city || '').toLowerCase().includes(q) || (p.near_college || '').toLowerCase().includes(q) || (p.description || '').toLowerCase().includes(q);
-          return cityOk && typeOk && collegeOk && budgetOk && savedOk && amenityOk && qOk;
+          return notHidden && cityOk && typeOk && collegeOk && budgetOk && savedOk && amenityOk && qOk;
         }).sort((a, b) => {
           if (sortBy === 'price_asc') return (Number(a.price_mwk) || 0) - (Number(b.price_mwk) || 0);
           if (sortBy === 'price_desc') return (Number(b.price_mwk) || 0) - (Number(a.price_mwk) || 0);
           if (sortBy === 'newest') return new Date(b.created_at || 0) - new Date(a.created_at || 0);
           return (b.is_featured ? 1 : 0) - (a.is_featured ? 1 : 0);
         });
-      }, [liveProperties, selectedCity, selectedType, selectedCollege, budgetRange, showSavedOnly, favorites, selectedAmenities, searchQuery, activeSearchRoom, sortBy]);
+      }, [liveProperties, selectedCity, selectedType, selectedCollege, budgetRange, showSavedOnly, favorites, hiddenIds, selectedAmenities, searchQuery, activeSearchRoom, sortBy]);
 
       const handleLogout = async () => {
         try { await sb.auth.signOut(); } catch {}
@@ -3448,6 +3755,15 @@
                           ? 'Try widening your rent range or clearing your city filter.'
                           : 'Your live database is ready. Tap + List to publish your first real house with photos.'}
                       </p>
+                      {hiddenIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowBinModal(true)}
+                          className="px-4 py-2 rounded-full dd-surface-alt text-xs font-bold active:scale-95 dd-spring mr-2"
+                        >
+                          Open Bin ({hiddenIds.length})
+                        </button>
+                      )}
                       {properties.length > 0 && (
                         <button
                           type="button"
@@ -3461,7 +3777,18 @@
                   ) : (
                     <div className="space-y-4">
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="opacity-70 font-semibold">Showing {Math.min(visibleLimit, filteredProperties.length)} of {filteredProperties.length}</span>
+                        <div className="flex items-center gap-2">
+                          <span className="opacity-70 font-semibold">Showing {Math.min(visibleLimit, filteredProperties.length)} of {filteredProperties.length}</span>
+                          {hiddenIds.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setShowBinModal(true)}
+                              className="px-2.5 py-1 rounded-full dd-surface-alt text-[10px] font-bold flex items-center gap-1 hover:opacity-100 opacity-85 active:scale-95 dd-spring"
+                            >
+                              <span>Bin ({hiddenIds.length})</span>
+                            </button>
+                          )}
+                        </div>
                         <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="px-3 py-1.5 rounded-full dd-surface text-xs font-bold outline-none">
                           <option value="featured">Sort: Featured First</option>
                           <option value="price_asc">Rent: Low to High</option>
@@ -3482,6 +3809,7 @@
                             avgRating={getAvgRating(p.id)}
                             onToggleSave={toggleFavorite}
                             onToggleCompare={toggleCompare}
+                            onHide={(!viewProfile?.is_admin && p.owner_id !== authUser?.id) ? hideListing : null}
                             onPeek={(item) => setPeekProp(item)}
                             onClick={() => openPropertySmooth(p)}
                           />
@@ -3666,8 +3994,8 @@
                                 <span className="inline-block px-3 py-1 rounded-full dd-surface-alt text-[11px] font-bold">{m.vehicle_type}</span>
                               </div>
                               <div className="flex items-center gap-1.5 shrink-0">
-                                <span className="px-2 py-0.5 rounded-full bg-[#10B981]/15 text-[#10B981] text-[9px] font-extrabold uppercase">✓ Verified</span>
-                                <span className="px-2.5 py-0.5 rounded-full bg-[#10B981]/15 text-[#10B981] text-[10px] font-extrabold">{m.city || 'Lilongwe'}</span>
+                                <span className="px-2 py-0.5 rounded-full border border-[#10B981]/40 text-[#059669] dark:text-[#34D399] text-[9px] font-extrabold uppercase">✓ Verified</span>
+                                <span className="px-2.5 py-0.5 rounded-full dd-surface-alt text-[10px] font-bold opacity-85">{m.city || 'Lilongwe'}</span>
                               </div>
                             </div>
                             <h3 className="font-display text-xl font-bold">{m.company_name}</h3>
@@ -3682,7 +4010,7 @@
                               href={toWhatsAppUrl(m.phone, `Hi ${m.driver_name}, I saw ${m.company_name} on DingDong Malawi and need a move quote.`)}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="w-11 h-11 rounded-full bg-[#10B981]/15 text-[#10B981] flex items-center justify-center shrink-0 active:scale-90 dd-spring"
+                              className="w-11 h-11 rounded-full dd-surface-alt border border-black/10 dark:border-white/15 flex items-center justify-center shrink-0 active:scale-90 dd-spring"
                               title="WhatsApp Mover"
                             >
                               <Icon name="chat" className="w-4 h-4" />
@@ -3766,6 +4094,7 @@
                     <AddPropertyForm
                       authUser={authUser}
                       profile={viewProfile}
+                      backRef={addFormBackRef}
                       onCreated={(newProp) => {
                         if (newProp) {
                           setProperties((prev) => [newProp, ...prev.filter((x) => x.id !== newProp.id)]);
@@ -4009,9 +4338,48 @@
               }}
               onUpdateGallery={(nextUrls) => handleAdminUpdateGallery(selectedProperty.id, nextUrls)}
               onEditDetails={(p) => { setSelectedProperty(null); setEditingProperty(p); }}
+              onHide={(!viewProfile?.is_admin && selectedProperty.owner_id !== authUser?.id) ? () => { const target = selectedProperty; closePropertySmooth(); hideListing(target); } : null}
               onClose={closePropertySmooth}
               pushNotif={pushNotif}
             />
+          )}
+
+          {/* BIN / HIDDEN LISTINGS SHEET (Local, Zero SQL) */}
+          {showBinModal && (
+            <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm" onClick={() => setShowBinModal(false)}>
+              <div className="w-full max-w-md dd-surface rounded-t-[28px] sm:rounded-[28px] p-5 space-y-3.5 max-h-[80vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-display text-base font-extrabold">Bin ({hiddenIds.length})</h3>
+                    <p className="text-[11px] opacity-65">Homes you swiped left on. Stored only on this phone.</p>
+                  </div>
+                  <button type="button" onClick={() => setShowBinModal(false)} className="w-8 h-8 rounded-full dd-surface-alt flex items-center justify-center text-sm font-bold">✕</button>
+                </div>
+                {hiddenIds.length === 0 ? (
+                  <p className="text-xs opacity-65 text-center py-6">Your bin is empty.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {hiddenIds.map((hid) => {
+                      const hp = properties.find((x) => x.id === hid);
+                      return (
+                        <div key={hid} className="flex items-center justify-between gap-2.5 p-2.5 rounded-2xl dd-surface-alt">
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold truncate">{hp ? hp.title : 'Listing'}</div>
+                            <div className="text-[10px] opacity-65 truncate">{hp ? `${hp.area}, ${hp.city} · ${formatMWK(hp.price_mwk)}/mo` : 'Currently unavailable'}</div>
+                          </div>
+                          <button type="button" onClick={() => restoreListing(hid)} className="px-3 py-1.5 rounded-full bg-[#10B981]/15 text-[#059669] dark:text-[#34D399] text-[10px] font-extrabold shrink-0 active:scale-95">
+                            Restore
+                          </button>
+                        </div>
+                      );
+                    })}
+                    <button type="button" onClick={restoreAllHidden} className="w-full py-2.5 rounded-full dd-plum-grad text-white text-xs font-bold active:scale-95 dd-spring mt-2">
+                      Restore All Homes
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
           )}
 
           {/* PRESS-AND-HOLD PEEK PREVIEW MODAL */}
@@ -4203,16 +4571,33 @@
               </button>
             </div>
           )}
+
+          {/* Double-Back Exit Toast */}
+          {exitToast && !undoToast && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-full bg-[#1A0426] text-white text-xs font-bold shadow-2xl border border-white/15 whitespace-nowrap"
+            >
+              Swipe back again to exit
+            </div>
+          )}
         </div>
       );
     }
 
-    function PropertyDetailSheet({ prop, config, movers, authUser, profile, isSaved, avgRating, initialPhotoIdx = 0, onToggleSave, onDelete, onBookMover, onApprove, onReject, onUpdateGallery, onEditDetails, onClose, pushNotif }) {
+    function PropertyDetailSheet({ prop, config, movers, authUser, profile, isSaved, avgRating, initialPhotoIdx = 0, onToggleSave, onDelete, onBookMover, onApprove, onReject, onUpdateGallery, onEditDetails, onHide, onClose, pushNotif }) {
       const isListingOwner = Boolean(authUser && prop.owner_id && prop.owner_id === authUser.id);
-      const photos = useMemo(() => {
+      const rawGallery = useMemo(() => {
         const g = Array.isArray(prop.gallery_urls) ? prop.gallery_urls.filter(Boolean) : [];
-        return g.length > 0 ? g : [prop.image_url];
+        return g.length > 0 ? g : (prop.image_url ? [prop.image_url] : []);
       }, [prop]);
+      const proofPhotos = useMemo(() => rawGallery.filter((u) => isProofPhotoUrl(u)), [rawGallery]);
+      const proofMeta = useMemo(() => parseProofMeta(prop.amenities), [prop.amenities]);
+      const photos = useMemo(() => {
+        const pub = rawGallery.filter((u) => !isProofPhotoUrl(u));
+        return pub.length > 0 ? pub : [prop.image_url];
+      }, [rawGallery, prop.image_url]);
       const [photoIdx, setPhotoIdx] = useState(() => Math.min(Math.max(0, initialPhotoIdx || 0), Math.max(0, photos.length - 1)));
       const touchStartXRef = useRef(null);
       const [showTagEditor, setShowTagEditor] = useState(false);
@@ -4223,7 +4608,7 @@
         const currentUrl = photos[photoIdx];
         if (!currentUrl) return;
         const nextUrl = withPhotoRoom(currentUrl, roomKey);
-        const nextGallery = photos.map((u, idx) => (idx === photoIdx ? nextUrl : u));
+        const nextGallery = [...photos.map((u, idx) => (idx === photoIdx ? nextUrl : u)), ...proofPhotos];
         setTagSaving(true);
         const ok = await onUpdateGallery(nextGallery);
         setTagSaving(false);
@@ -4237,6 +4622,7 @@
         prop.deposit_months !== undefined && prop.deposit_months !== null ? Math.min(3, Math.max(0, Number(prop.deposit_months) || 1)) : 1
       );
       const [includeMoverEst, setIncludeMoverEst] = useState(false);
+      const [showMoveInBudget, setShowMoveInBudget] = useState(false);
       const [showReportBox, setShowReportBox] = useState(false);
       const [reportReason, setReportReason] = useState('Wrong Price');
       const [reportNote, setReportNote] = useState('');
@@ -4289,8 +4675,8 @@
       };
 
       return (
-        <div className="fixed inset-0 z-50 bg-[#0D0417]/65 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="dd-surface rounded-t-[28px] sm:rounded-[28px] max-w-md w-full max-h-[92vh] overflow-y-auto shadow-2xl dd-sheet">
+        <div onClick={onClose} className="fixed inset-0 z-50 bg-[#0D0417]/65 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div onClick={(e) => e.stopPropagation()} className="dd-surface rounded-t-[28px] sm:rounded-[28px] max-w-md w-full max-h-[92vh] overflow-y-auto shadow-2xl dd-sheet">
             <div
               className="relative h-64 touch-pan-y select-none overflow-hidden"
               onTouchStart={(e) => { touchStartXRef.current = e.touches && e.touches[0] ? e.touches[0].clientX : null; }}
@@ -4362,6 +4748,13 @@
                 </>
               )}
               <div className="absolute top-3.5 right-3.5 flex gap-2">
+                {onHide && (
+                  <button onClick={onHide} className="w-9 h-9 rounded-full bg-white/90 text-[#B91C1C] flex items-center justify-center shadow" aria-label="Move to Bin" title="Hide from Discover">
+                    <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" />
+                    </svg>
+                  </button>
+                )}
                 <button onClick={handleShare} className="w-9 h-9 rounded-full bg-white/90 text-[#1A0426] flex items-center justify-center shadow" aria-label="Share">
                   <Icon name="share" className="w-4 h-4" />
                 </button>
@@ -4426,15 +4819,15 @@
                   <div className="flex items-center flex-wrap gap-2">
                     <span className="text-xs font-bold text-[#F59E51]">{prop.area}, {prop.city} {avgRating ? `• ★ ${avgRating}` : ''}</span>
                     {formatUpdatedAgo(prop) && (
-                      <span className="px-2 py-0.5 rounded-full bg-[#10B981]/12 text-[#10B981] text-[10px] font-bold">{formatUpdatedAgo(prop)}</span>
+                      <span className="px-2 py-0.5 rounded-full dd-surface-alt text-[10px] font-semibold opacity-65">{formatUpdatedAgo(prop)}</span>
                     )}
                     <a
                       href={getMapUrl(prop)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full dd-surface-alt text-[10px] font-bold hover:opacity-80"
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full dd-surface-alt border border-black/10 dark:border-white/15 text-[10px] font-bold hover:opacity-80"
                     >
-                      <Icon name="pin" className="w-3 h-3 text-[#10B981]" />
+                      <Icon name="pin" className="w-3 h-3 opacity-75" />
                       <span>Google Maps</span>
                     </a>
                   </div>
@@ -4449,76 +4842,125 @@
               {amenities.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {amenities.map((a) => (
-                    <span key={a} className="px-2.5 py-1 rounded-full bg-[#10B981]/15 text-[#10B981] text-[11px] font-bold">{a}</span>
+                    <span key={a} className="px-2.5 py-1 rounded-full dd-surface-alt text-[11px] font-semibold opacity-85">{a}</span>
                   ))}
                 </div>
               )}
 
               <p className="text-xs opacity-80 leading-relaxed">{prop.description}</p>
 
-              {/* True Move-In Budget Calculator */}
-              <div className="p-3.5 rounded-2xl dd-surface-alt space-y-2.5 text-xs border border-[#F8D299]/25">
-                <div className="flex items-center justify-between gap-2">
+              {/* True Move-In Budget Calculator (collapsible by default for clean single-screen view) */}
+              <div className="rounded-2xl dd-surface-alt text-xs border border-black/5 dark:border-white/10 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowMoveInBudget((v) => !v)}
+                  className="w-full p-3.5 flex items-center justify-between gap-2 text-left active:opacity-80"
+                >
                   <div>
                     <div className="font-extrabold">True Move-In Budget</div>
-                    <div className="text-[10px] opacity-65">Upfront estimate before booking</div>
+                    <div className="text-[10px] opacity-65">{showMoveInBudget ? 'Hide deposit & mover estimate' : 'Tap to customize deposit & mover'}</div>
                   </div>
-                  <div className="font-display font-extrabold text-sm text-[#F59E51]">
-                    {formatMWK(moveInTotal)}
-                  </div>
-                </div>
-                <div className="grid grid-cols-4 gap-1.5">
-                  {[0, 1, 2, 3].map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setBudgetDepMonths(m)}
-                      className={`py-1.5 rounded-lg text-[10px] font-extrabold dd-spring ${
-                        budgetDepMonths === m ? 'dd-amber-grad text-[#1A0426]' : 'dd-surface opacity-75 hover:opacity-100'
-                      }`}
-                    >
-                      {m === 0 ? 'No Dep.' : `${m} Mo Dep.`}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex items-center justify-between gap-2 text-[11px] opacity-80 pt-0.5">
-                  <span className="truncate">
-                    Rent ({formatCompactMWK(rentAmt)}) + Dep ({formatCompactMWK(depositTotal)}) + View ({formatCompactMWK(viewingFeeAmt)})
-                  </span>
                   <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setIncludeMoverEst((v) => !v)}
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${includeMoverEst ? 'bg-[#10B981] text-white' : 'dd-surface opacity-85'}`}
-                    >
-                      {includeMoverEst ? '+ Mover ✓' : '+ Mover'}
-                    </button>
-                    <button type="button" onClick={onBookMover} className="text-[10px] font-extrabold text-[#F59E51] hover:underline">
-                      Movers →
-                    </button>
+                    <span className="font-display font-extrabold text-sm text-[#F59E51]">{formatMWK(moveInTotal)}</span>
+                    <span className="text-[10px] opacity-60">{showMoveInBudget ? '▲' : '▾'}</span>
                   </div>
-                </div>
+                </button>
+                {showMoveInBudget && (
+                  <div className="px-3.5 pb-3.5 space-y-2.5 border-t border-black/5 dark:border-white/10 pt-2.5">
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {[0, 1, 2, 3].map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setBudgetDepMonths(m)}
+                          className={`py-1.5 rounded-lg text-[10px] font-extrabold dd-spring ${
+                            budgetDepMonths === m ? 'dd-amber-grad text-[#1A0426]' : 'dd-surface opacity-75 hover:opacity-100'
+                          }`}
+                        >
+                          {m === 0 ? 'No Dep.' : `${m} Mo Dep.`}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[11px] opacity-80 pt-0.5">
+                      <span className="truncate">
+                        Rent ({formatCompactMWK(rentAmt)}) + Dep ({formatCompactMWK(depositTotal)}) + View ({formatCompactMWK(viewingFeeAmt)})
+                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setIncludeMoverEst((v) => !v)}
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${includeMoverEst ? 'bg-[#10B981] text-white' : 'dd-surface opacity-85'}`}
+                        >
+                          {includeMoverEst ? '+ Mover ✓' : '+ Mover'}
+                        </button>
+                        <button type="button" onClick={onBookMover} className="text-[10px] font-extrabold text-[#F59E51] hover:underline">
+                          Movers →
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
-              {/* Landlord + Direct WhatsApp Handoff */}
+              {/* Landlord Info Card (single Ding CTA below avoids duplicate green buttons) */}
               <div className="p-3.5 rounded-2xl dd-surface-soft flex items-center justify-between gap-2 text-xs">
                 <div>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="opacity-65">Landlord:</span> <strong>{prop.landlord_name}</strong>
-                    <span className="px-2 py-0.5 rounded-full bg-[#10B981]/15 text-[#10B981] text-[9px] font-extrabold uppercase">✓ Verified</span>
+                    <span className="px-2 py-0.5 rounded-full border border-[#10B981]/40 text-[#059669] dark:text-[#34D399] text-[9px] font-extrabold uppercase">
+                      {proofMeta ? '✓ Space Verified' : '✓ Verified'}
+                    </span>
                   </div>
-                  <div className="opacity-80 mt-0.5">{prop.landlord_phone}</div>
+                  <div className="opacity-75 mt-0.5">{prop.landlord_phone}</div>
                 </div>
-                <a
-                  href={toWhatsAppUrl(prop.landlord_phone, `Hi ${prop.landlord_name}, I saw "${prop.title}" in ${prop.area} on DingDong Malawi and would like to inquire.`)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3.5 py-2 rounded-full bg-[#10B981] text-white font-bold flex items-center gap-1.5 shrink-0"
-                >
-                  <Icon name="chat" className="w-3.5 h-3.5" />
-                  <span>WhatsApp</span>
-                </a>
               </div>
+
+              {profile?.is_admin && (proofMeta || proofPhotos.length > 0) && (
+                <div className="p-3.5 rounded-2xl bg-[#6D28D9]/10 border border-[#6D28D9]/30 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-extrabold text-[#6D28D9] dark:text-[#FCD34D]">Proof-of-Space™ Check (Admin)</span>
+                    <span className="px-2 py-0.5 rounded-full bg-black/10 dark:bg-white/15 font-mono text-[10px] font-extrabold">
+                      {proofMeta?.code || getProofCodeFromUrl(proofPhotos[0]) || 'ATTACHED'}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                    {proofMeta?.gps === 'match' && (
+                      <span className="px-2 py-0.5 rounded-full bg-[#10B981]/20 text-[#059669] dark:text-[#34D399]">
+                        GPS Match · {proofMeta.km ?? 0} km{proofMeta.acc ? ` (±${proofMeta.acc}m)` : ''}
+                      </span>
+                    )}
+                    {proofMeta?.gps === 'mismatch' && (
+                      <span className="px-2 py-0.5 rounded-full bg-[#F59E51]/25 text-[#B45309] dark:text-[#FCD34D]">
+                        GPS Far · {proofMeta.km ?? '?'} km from {proofMeta.dist || prop.city}{proofMeta.nearest ? ` (near ${proofMeta.nearest})` : ''}
+                      </span>
+                    )}
+                    {proofMeta?.gps === 'coarse' && (
+                      <span className="px-2 py-0.5 rounded-full bg-black/10 dark:bg-white/15 opacity-80">
+                        Coarse GPS (±{Math.round((proofMeta.acc || 0) / 1000)} km)
+                      </span>
+                    )}
+                    {proofMeta?.gps === 'none' && (
+                      <span className="px-2 py-0.5 rounded-full bg-black/10 dark:bg-white/15 opacity-75">
+                        No GPS check attached
+                      </span>
+                    )}
+                    {proofMeta?.fresh === 'live' && (
+                      <span className="px-2 py-0.5 rounded-full bg-[#10B981]/20 text-[#059669] dark:text-[#34D399]">Live capture (&lt;15m)</span>
+                    )}
+                    {proofMeta?.fresh === 'old' && (
+                      <span className="px-2 py-0.5 rounded-full bg-[#F59E51]/25 text-[#B45309] dark:text-[#FCD34D]">Older file — inspect date</span>
+                    )}
+                  </div>
+                  {proofPhotos[0] && (
+                    <a href={stripPhotoHash(proofPhotos[0])} target="_blank" rel="noopener noreferrer" className="block rounded-xl overflow-hidden border border-black/10 dark:border-white/15">
+                      <img src={stripPhotoHash(proofPhotos[0])} alt="Proof of presence" className="w-full h-36 object-cover" />
+                      <div className="px-2.5 py-1 text-[10px] font-bold opacity-75 bg-black/5 dark:bg-white/5">
+                        Verify handwritten/screen code matches {proofMeta?.code || getProofCodeFromUrl(proofPhotos[0])} (tap to enlarge)
+                      </div>
+                    </a>
+                  )}
+                </div>
+              )}
 
               <div className="flex gap-2 pt-1">
                 {profile?.is_admin && (
@@ -4563,7 +5005,7 @@
                     className="flex-1 py-3 rounded-full bg-[#10B981] text-white text-xs font-bold active:scale-95 dd-spring flex items-center justify-center gap-2"
                   >
                     <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9h14l-3.5-3.5" /><path d="M20 15H6l3.5 3.5" /></svg>
-                    <span>{viewingFeeAmt > 0 ? `Ding Landlord · ${formatMWK(viewingFeeAmt)}` : 'Ding on WhatsApp'}</span>
+                    <span>{viewingFeeAmt > 0 ? `Ding Landlord · ${formatMWK(viewingFeeAmt)}` : 'Ding Landlord'}</span>
                   </a>
                 ) : (
                   <button
@@ -5746,7 +6188,7 @@
             </div>
           )}
 
-          <form onSubmit={submitMover} className="dd-surface rounded-[28px] p-6 space-y-3.5 text-sm">
+          <form onSubmit={submitMover} className="dd-surface rounded-[28px] p-6 space-y-3.5 text-sm mb-28">
             <h3 className="font-display text-lg font-bold">{myMover ? 'Update Vehicle & Rates (Re-triggers Approval)' : 'Register Your Moving Vehicle'}</h3>
             <DingDongProgressBar
               label="Mover Setup Progress"
@@ -5757,10 +6199,19 @@
                 { label: 'Rates', done: Number(baseRateMwk) >= 1000 && Number(perKmRateMwk) >= 100 }
               ]}
             />
-            <input required placeholder="Company / Fleet Name" value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl dd-input" />
+            <div>
+              <label className="block text-[10px] font-bold opacity-65 uppercase mb-1">Fleet / Business Name</label>
+              <input required placeholder="Company / Fleet Name" value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl dd-input" />
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <input required placeholder="Driver Full Name" value={driverName} onChange={(e) => setDriverName(e.target.value)} className="px-3.5 py-2.5 rounded-xl dd-input" />
-              <input required placeholder="+265999..." value={phone} onChange={(e) => setPhone(e.target.value)} className="px-3.5 py-2.5 rounded-xl dd-input" />
+              <div>
+                <label className="block text-[10px] font-bold opacity-65 uppercase mb-1">Owner / Driver Name</label>
+                <input required placeholder="Driver Full Name" value={driverName} onChange={(e) => setDriverName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl dd-input" />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold opacity-65 uppercase mb-1">WhatsApp Phone</label>
+                <input required placeholder="+265999..." value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl dd-input" />
+              </div>
             </div>
             <div>
               <label className="block text-[10px] font-bold opacity-65 uppercase mb-1">Base City</label>
@@ -5868,7 +6319,7 @@
       );
     }
 
-    function AddPropertyForm({ authUser, profile, onCreated, pushNotif }) {
+    function AddPropertyForm({ authUser, profile, backRef, onCreated, pushNotif }) {
       const [city, setCity] = useState('Lilongwe');
       const [area, setArea] = useState(CITY_AREAS.Lilongwe[0]);
       const [priceMwk, setPriceMwk] = useState('');
@@ -5896,11 +6347,20 @@
         setGpsBusy(true);
         navigator.geolocation.getCurrentPosition(
           (pos) => {
-            const lat = pos.coords.latitude.toFixed(6);
-            const lng = pos.coords.longitude.toFixed(6);
-            setMapPinUrl(`https://www.google.com/maps?q=${lat},${lng}`);
+            const lat = pos.coords.latitude;
+            const lng = pos.coords.longitude;
+            const acc = pos.coords.accuracy;
+            setMapPinUrl(`https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`);
+            setProofGps({ lat, lon: lng, acc: typeof acc === 'number' ? Math.round(acc) : null });
             setGpsBusy(false);
-            pushNotif('GPS pin captured!', `Pinned ${lat}, ${lng} for this listing.`, 'success', true);
+            const check = evaluateGpsDistrictMatch(city, lat, lng, acc);
+            if (check.status === 'match') {
+              pushNotif('GPS verified!', `Inside ${city} (${check.km} km from centre).`, 'success', true);
+            } else if (check.status === 'mismatch') {
+              pushNotif('GPS far from district', `Pin looks ${check.km} km from ${city} (near ${check.nearest}).`, 'info', true);
+            } else {
+              pushNotif('GPS pin captured!', `Pinned ${lat.toFixed(5)}, ${lng.toFixed(5)}.`, 'success', true);
+            }
           },
           () => {
             setGpsBusy(false);
@@ -5918,6 +6378,23 @@
       const [files, setFiles] = useState([]);
       const [fileRoomTags, setFileRoomTags] = useState([]);
       const [thumbUrls, setThumbUrls] = useState([]);
+      const [proofCode, setProofCode] = useState(() => genProofCode());
+      const [proofFile, setProofFile] = useState(null);
+      const [proofThumbUrl, setProofThumbUrl] = useState('');
+      const [proofFresh, setProofFresh] = useState('unknown');
+      const [proofGps, setProofGps] = useState(null);
+      useEffect(() => {
+        if (!proofFile) { setProofThumbUrl(''); return; }
+        const u = URL.createObjectURL(proofFile);
+        setProofThumbUrl(u);
+        return () => URL.revokeObjectURL(u);
+      }, [proofFile]);
+      const proofGpsCheck = useMemo(() => {
+        if (proofGps) return evaluateGpsDistrictMatch(city, proofGps.lat, proofGps.lon, proofGps.acc);
+        const parsed = extractCoordsFromMapUrl(mapPinUrl);
+        if (parsed) return evaluateGpsDistrictMatch(city, parsed.lat, parsed.lon, null);
+        return { status: 'none', km: null, nearest: null, acc: null };
+      }, [proofGps, mapPinUrl, city]);
       const [busy, setBusy] = useState(false);
       const [uploadProgress, setUploadProgress] = useState('');
       const [formStep, setFormStep] = useState(1); // 1: Basics, 2: Details, 3: Photos & Submit
@@ -5972,6 +6449,19 @@
         } catch {}
       }, [city, area, customArea, priceMwk, propertyType, bedrooms, bathrooms, amenities, rules, description, depositMonths, hasBookingFee, bookingFeeMwk, availableFrom, mapPinUrl, landlordName, landlordPhone, campusProximity, nearCollege, dormRoomType, formStep, submittedCard]);
 
+      // Register hierarchical Back handler for the 3-step wizard (files stay in memory — 0 bytes DB/storage)
+      useEffect(() => {
+        if (!backRef) return;
+        backRef.current = () => {
+          if (formStep > 1 && !submittedCard) {
+            setFormStep((s) => Math.max(1, s - 1));
+            return true;
+          }
+          return false;
+        };
+        return () => { if (backRef) backRef.current = null; };
+      }, [backRef, formStep, submittedCard]);
+
       const clearDraftAndReset = () => {
         try { localStorage.removeItem(DRAFT_KEY); } catch {}
         setFormStep(1);
@@ -5981,6 +6471,10 @@
         setRules([]);
         setFiles([]);
         setFileRoomTags([]);
+        setProofFile(null);
+        setProofFresh('unknown');
+        setProofGps(null);
+        setProofCode(genProofCode());
         setMapPinUrl('');
         setCustomArea('');
         setLandlordAgreed(false);
@@ -6090,13 +6584,43 @@
             uploadedUrls.push(withPhotoRoom(pub.publicUrl, rTag));
           }
 
+          if (proofFile) {
+            setUploadProgress('Uploading Proof-of-Space™ photo...');
+            const pf = await compressImageFile(proofFile);
+            if (pf.size <= 5 * 1024 * 1024) {
+              const pRawExt = (pf.name.split('.').pop() || 'jpg').toLowerCase();
+              const pExt = ALLOWED_EXTS.has(pRawExt) ? pRawExt : 'jpg';
+              const pUid = genUid().slice(0, 8);
+              const pPath = `${authUser.id}/${listingUid}/proof-${pUid}.${pExt}`;
+              const { error: pErr } = await sb.storage.from('property-photos').upload(pPath, pf, { upsert: false, contentType: pf.type || 'image/jpeg' });
+              if (!pErr) {
+                uploadedPaths.push(pPath);
+                const { data: pPub } = sb.storage.from('property-photos').getPublicUrl(pPath);
+                uploadedUrls.push(withProofPhotoTag(pPub.publicUrl, proofCode));
+              }
+            }
+          }
+
           const isAdminUser = !!(profile && profile.is_admin);
           const isDorm = propertyType === 'Student Dorm';
           const bookingFeeAmt = hasBookingFee ? Math.max(0, Number(stripToDigits(bookingFeeMwk)) || 0) : 0;
           const bookingFeeTag = bookingFeeAmt > 0 ? `Booking Fee: ${bookingFeeAmt}` : 'No Booking Fee';
           const cleanPin = /^https?:\/\//i.test(mapPinUrl.trim()) ? mapPinUrl.trim() : '';
           const resolvedArea = area === '__OTHER__' ? (customArea.trim() || 'Other') : area;
-          const extraMetaTags = cleanPin ? [bookingFeeTag, `MapPin:${cleanPin}`] : [bookingFeeTag];
+          const proofParts = [
+            `DDProof:${proofCode}`,
+            `gps=${proofGpsCheck.status}`,
+            proofGpsCheck.km !== null ? `km=${proofGpsCheck.km}` : '',
+            proofGpsCheck.acc !== null ? `acc=${proofGpsCheck.acc}` : '',
+            `fresh=${proofFresh}`,
+            `dist=${city}`,
+            proofGpsCheck.nearest ? `near=${proofGpsCheck.nearest}` : ''
+          ].filter(Boolean);
+          const extraMetaTags = [
+            bookingFeeTag,
+            ...(cleanPin ? [`MapPin:${cleanPin}`] : []),
+            ...(proofFile ? [proofParts.join('|')] : [])
+          ];
           const finalAmenities = isDorm
             ? Array.from(new Set([...stripBookingFeeTags(amenities), campusProximity, dormRoomType, nearCollege.split(' (')[0], ...extraMetaTags]))
             : Array.from(new Set([...stripBookingFeeTags(amenities), ...rules, ...extraMetaTags]));
@@ -6208,7 +6732,7 @@
       }
 
       return (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pb-28">
           <form onSubmit={submit} className="lg:col-span-7 dd-surface rounded-[28px] p-6 space-y-4 text-sm">
             <div className="flex items-center justify-between gap-2">
               <div>
@@ -6333,7 +6857,7 @@
                       <div className="text-sm font-extrabold">{Math.max(1, Number(bedrooms) || 1)}</div>
                       <div className="text-[10px] font-bold opacity-60">{(Number(bedrooms) || 1) === 1 ? 'Room' : 'Rooms'}</div>
                     </div>
-                    <button type="button" aria-label="Increase rooms" onClick={() => setBedrooms((v) => Math.min(20, (Number(v) || 1) + 1))} className="w-8 h-8 rounded-lg dd-plum-grad text-white font-extrabold text-base flex items-center justify-center active:scale-90">+</button>
+                    <button type="button" aria-label="Increase rooms" onClick={() => setBedrooms((v) => Math.min(20, (Number(v) || 1) + 1))} className="w-8 h-8 rounded-lg bg-[#1A0426] dark:bg-white text-white dark:text-[#1A0426] font-extrabold text-base flex items-center justify-center active:scale-90">+</button>
                   </div>
                   <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl dd-input">
                     <button type="button" aria-label="Decrease beds" onClick={() => setStudentBeds((v) => Math.max(0, (Number(v) || 0) - 1))} className="w-8 h-8 rounded-lg dd-surface-alt font-extrabold text-base flex items-center justify-center active:scale-90">−</button>
@@ -6341,7 +6865,7 @@
                       <div className="text-sm font-extrabold">{Math.max(0, Number(studentBeds) || 0)}</div>
                       <div className="text-[10px] font-bold opacity-60">{studentBeds === 1 ? 'Bed' : 'Beds'}</div>
                     </div>
-                    <button type="button" aria-label="Increase beds" onClick={() => setStudentBeds((v) => Math.min(12, (Number(v) || 0) + 1))} className="w-8 h-8 rounded-lg dd-plum-grad text-white font-extrabold text-base flex items-center justify-center active:scale-90">+</button>
+                    <button type="button" aria-label="Increase beds" onClick={() => setStudentBeds((v) => Math.min(12, (Number(v) || 0) + 1))} className="w-8 h-8 rounded-lg bg-[#1A0426] dark:bg-white text-white dark:text-[#1A0426] font-extrabold text-base flex items-center justify-center active:scale-90">+</button>
                   </div>
                 </div>
               </div>
@@ -6353,7 +6877,7 @@
                     <div className="text-sm font-extrabold">{Math.max(1, Number(bedrooms) || 1)}</div>
                     <div className="text-[10px] font-bold opacity-60">{(Number(bedrooms) || 1) === 1 ? 'Room' : 'Rooms'}</div>
                   </div>
-                  <button type="button" aria-label="Increase rooms" onClick={() => setBedrooms((v) => Math.min(20, (Number(v) || 1) + 1))} className="w-9 h-9 rounded-lg dd-plum-grad text-white font-extrabold text-base flex items-center justify-center active:scale-90">+</button>
+                  <button type="button" aria-label="Increase rooms" onClick={() => setBedrooms((v) => Math.min(20, (Number(v) || 1) + 1))} className="w-9 h-9 rounded-lg bg-[#1A0426] dark:bg-white text-white dark:text-[#1A0426] font-extrabold text-base flex items-center justify-center active:scale-90">+</button>
                 </div>
                 <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl dd-input">
                   <button type="button" aria-label="Decrease bathrooms" onClick={() => setBathrooms((v) => Math.max(1, (Number(v) || 1) - 1))} className="w-9 h-9 rounded-lg dd-surface-alt font-extrabold text-base flex items-center justify-center active:scale-90">−</button>
@@ -6361,7 +6885,7 @@
                     <div className="text-sm font-extrabold">{Math.max(1, Number(bathrooms) || 1)}</div>
                     <div className="text-[10px] font-bold opacity-60">{(Number(bathrooms) || 1) === 1 ? 'Bath' : 'Baths'}</div>
                   </div>
-                  <button type="button" aria-label="Increase bathrooms" onClick={() => setBathrooms((v) => Math.min(12, (Number(v) || 1) + 1))} className="w-9 h-9 rounded-lg dd-plum-grad text-white font-extrabold text-base flex items-center justify-center active:scale-90">+</button>
+                  <button type="button" aria-label="Increase bathrooms" onClick={() => setBathrooms((v) => Math.min(12, (Number(v) || 1) + 1))} className="w-9 h-9 rounded-lg bg-[#1A0426] dark:bg-white text-white dark:text-[#1A0426] font-extrabold text-base flex items-center justify-center active:scale-90">+</button>
                 </div>
               </div>
             )}
@@ -6438,7 +6962,7 @@
                     type="button"
                     onClick={handleGrabGps}
                     disabled={gpsBusy}
-                    className="px-3 py-1.5 rounded-full dd-plum-grad text-white text-[10px] font-bold active:scale-95 dd-spring disabled:opacity-60"
+                    className="px-3 py-1.5 rounded-full bg-[#1A0426] dark:bg-white text-white dark:text-[#1A0426] text-[10px] font-bold active:scale-95 dd-spring disabled:opacity-60"
                   >
                     {gpsBusy ? 'Locating...' : 'Use My GPS Pin'}
                   </button>
@@ -6559,6 +7083,88 @@
                       </div>
                     ))}
                   </div>
+                </div>
+              )}
+            </div>
+
+            <div className="dd-surface-alt rounded-2xl p-3.5 space-y-2.5 border border-[#6D28D9]/25">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-extrabold text-[#6D28D9] dark:text-[#FCD34D]">Proof-of-Space™ Check (Recommended)</div>
+                  <div className="text-[10px] opacity-70">Unlocks the <strong>✓ Space Verified</strong> badge &amp; speeds up approval.</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setProofCode(genProofCode())}
+                  className="text-[10px] font-bold px-2.5 py-1 rounded-full dd-surface opacity-80 hover:opacity-100 shrink-0"
+                >
+                  New code
+                </button>
+              </div>
+              <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[#1A0426] text-white">
+                <div className="text-[10px] leading-snug opacity-85">
+                  Write this code on paper (or show it on another screen), stand inside the room/doorway, and snap it live:
+                </div>
+                <span className="font-mono text-base font-extrabold tracking-widest text-[#FCD34D] shrink-0">{proofCode}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="flex-1 min-w-[160px] py-2.5 px-3 rounded-xl bg-[#1A0426] dark:bg-white text-white dark:text-[#1A0426] text-[11px] font-extrabold text-center cursor-pointer active:scale-95 dd-spring">
+                  {proofFile ? 'Retake Proof Photo' : 'Snap Live Proof Photo'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = (e.target.files || [])[0];
+                      if (!f) return;
+                      const ageMs = Math.max(0, Date.now() - (f.lastModified || 0));
+                      setProofFresh(ageMs <= 15 * 60 * 1000 ? 'live' : 'old');
+                      setProofFile(f);
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={handleGrabGps}
+                  disabled={gpsBusy}
+                  className={`py-2.5 px-3 rounded-xl text-[11px] font-bold active:scale-95 dd-spring disabled:opacity-60 ${
+                    proofGpsCheck.status === 'match'
+                      ? 'bg-[#10B981]/20 text-[#059669] dark:text-[#34D399]'
+                      : proofGpsCheck.status === 'mismatch'
+                        ? 'bg-[#F59E51]/25 text-[#B45309] dark:text-[#FCD34D]'
+                        : 'dd-surface'
+                  }`}
+                >
+                  {gpsBusy
+                    ? 'Checking...'
+                    : proofGpsCheck.status === 'match'
+                      ? `GPS ✓ ${proofGpsCheck.km} km`
+                      : proofGpsCheck.status === 'mismatch'
+                        ? `GPS Far (${proofGpsCheck.km} km)`
+                        : proofGpsCheck.status === 'coarse'
+                          ? 'Coarse GPS'
+                          : 'Verify My GPS'}
+                </button>
+              </div>
+              {proofThumbUrl && (
+                <div className="flex items-center gap-2.5 p-2 rounded-xl dd-surface">
+                  <img src={proofThumbUrl} alt="Proof preview" className="w-12 h-12 rounded-lg object-cover shrink-0" />
+                  <div className="min-w-0 flex-1 text-[10px] space-y-0.5">
+                    <div className="font-bold truncate">
+                      {proofFresh === 'live' ? '✓ Live capture (< 15 min)' : '⚠ Older file detected — retake live if possible'}
+                    </div>
+                    <div className="opacity-70">
+                      Private: only Admins see this photo to verify code <strong>{proofCode}</strong>.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => { setProofFile(null); setProofFresh('unknown'); }}
+                    className="text-[10px] font-bold text-red-500 px-2 py-1"
+                  >
+                    Remove
+                  </button>
                 </div>
               )}
             </div>
@@ -7963,8 +8569,8 @@
       const curMeta = tabMeta[hubTab];
 
       return (
-        <div className="fixed inset-0 z-50 bg-[#0D0417]/75 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-          <div className="dd-surface rounded-t-[28px] sm:rounded-[28px] max-w-md w-full max-h-[92vh] overflow-y-auto dd-sheet shadow-2xl">
+        <div onClick={onClose} className="fixed inset-0 z-50 bg-[#0D0417]/75 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+          <div onClick={(e) => e.stopPropagation()} className="dd-surface rounded-t-[28px] sm:rounded-[28px] max-w-md w-full max-h-[92vh] overflow-y-auto dd-sheet shadow-2xl">
             <div className="p-5 pb-4 dd-plum-grad text-white sticky top-0 z-10 space-y-3">
               <div className="flex justify-between items-start gap-2">
                 <div>
