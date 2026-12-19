@@ -614,6 +614,46 @@
       'Teacher Training College (TTC)',
       'TEVETA Technical College'
     ];
+    const COLLEGE_DISTRICTS = {
+      'University of Malawi (UNIMA - Zomba)': ['Zomba'],
+      'Malawi University of Business and Applied Sciences (MUBAS - Blantyre)': ['Blantyre'],
+      'Kamuzu University of Health Sciences (KUHeS - Blantyre & Lilongwe)': ['Blantyre', 'Lilongwe'],
+      'Lilongwe University of Agriculture and Natural Resources (LUANAR)': ['Lilongwe'],
+      'Malawi University of Science and Technology (MUST - Thyolo)': ['Thyolo'],
+      'Mzuzu University (MZUNI - Mzuzu)': ['Mzuzu'],
+      'Malawi College of Health Sciences (MCHS)': ['Lilongwe', 'Blantyre', 'Zomba'],
+      'Malawi College of Accountancy (MCA)': ['Blantyre', 'Lilongwe', 'Mzuzu'],
+      'Malawi Institute of Management (MIM)': ['Lilongwe'],
+      'Malawi Institute of Journalism (MIJ)': ['Blantyre', 'Lilongwe'],
+      'Malawi School of Government (MSG)': ['Lilongwe', 'Blantyre'],
+      'National College of Information Technology (NACIT)': ['Blantyre', 'Lilongwe'],
+      'Domasi College of Education (DCE)': ['Zomba'],
+      'Nalikule College of Education': ['Lilongwe'],
+      'Catholic University of Malawi (CUNIMA)': ['Chiradzulu'],
+      'University of Livingstonia (UNILIA)': ['Rumphi', 'Mzuzu'],
+      'Malawi Adventist University (MAU)': ['Ntcheu', 'Salima'],
+      'DMI St. John the Baptist University': ['Mangochi', 'Lilongwe'],
+      'Exploits University': ['Lilongwe', 'Blantyre'],
+      'ShareWORLD Open University': ['Blantyre', 'Lilongwe'],
+      'African Bible College (ABC - Lilongwe)': ['Lilongwe'],
+      'Nkhoma University': ['Lilongwe'],
+      'Pentecostal Life University (PLU)': ['Lilongwe'],
+      'Skyway University': ['Blantyre', 'Lilongwe'],
+      'UNICAF University Malawi': ['Lilongwe'],
+      'Blantyre International University (BIU)': ['Blantyre'],
+      'Daeyang University': ['Lilongwe'],
+      'Millennium University': ['Blantyre'],
+      'Jubilee University': ['Lilongwe'],
+      'Lake Malawi Anglican University (LAMAU)': ['Lilongwe'],
+      'University of Hebron': ['Lilongwe'],
+      'Zomba Theological University': ['Zomba'],
+      'Teacher Training College (TTC)': ['Blantyre', 'Lilongwe', 'Zomba', 'Mzuzu', 'Karonga', 'Kasungu', 'Machinga', 'Dedza', 'Phalombe', 'Chikwawa', 'Chiradzulu'],
+      'TEVETA Technical College': ['Blantyre', 'Lilongwe', 'Zomba', 'Mzuzu', 'Salima', 'Mangochi', 'Karonga', 'Kasungu', 'Dedza', 'Nsanje']
+    };
+    const getCollegesForDistrict = (district) => {
+      const list = MALAWI_COLLEGES.filter((col) => (COLLEGE_DISTRICTS[col] || []).includes(district));
+      return list.length > 0 ? list : ['Other / Local College in ' + district];
+    };
     const AMENITY_OPTIONS = ['Walled / Fenced', 'Kitchen', 'Solar Backup', 'Borehole', '24/7 Guard', 'Paved Road', 'Furnished'];
     const ROOM_TAGS = [
       { key: 'bedroom', label: 'Bedroom', keywords: ['bedroom', 'bedrooms', 'bed room', 'master'] },
@@ -769,12 +809,112 @@
       if (km <= 45) return { status: 'match', km, nearest, acc };
       return { status: 'mismatch', km, nearest, acc };
     };
+    async function analyzeProofImageQuality(file) {
+      if (!file || !file.type || !file.type.startsWith('image/')) {
+        return { ok: false, reason: 'Please capture a real image file (JPG, PNG, or WebP).', mean: 0, std: 0, edge: 0 };
+      }
+      try {
+        const img = await new Promise((resolve, reject) => {
+          const el = new Image();
+          const u = URL.createObjectURL(file);
+          el.onload = () => { URL.revokeObjectURL(u); resolve(el); };
+          el.onerror = (e) => { URL.revokeObjectURL(u); reject(e); };
+          el.src = u;
+        });
+        const S = 160;
+        const canvas = document.createElement('canvas');
+        canvas.width = S;
+        canvas.height = S;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, S, S);
+        const data = ctx.getImageData(0, 0, S, S).data;
+        const gray = new Float32Array(S * S);
+        let sum = 0;
+        for (let i = 0; i < S * S; i++) {
+          const r = data[i * 4];
+          const g = data[i * 4 + 1];
+          const b = data[i * 4 + 2];
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          gray[i] = lum;
+          sum += lum;
+        }
+        const mean = sum / (S * S);
+        let varSum = 0;
+        let edgeSum = 0;
+        let edgeCount = 0;
+        let highContrast = 0;
+        for (let y = 0; y < S; y++) {
+          for (let x = 0; x < S; x++) {
+            const idx = y * S + x;
+            const d = gray[idx] - mean;
+            varSum += d * d;
+            if (x > 0 && y > 0) {
+              const gx = Math.abs(gray[idx] - gray[idx - 1]);
+              const gy = Math.abs(gray[idx] - gray[idx - S]);
+              const gmag = gx + gy;
+              edgeSum += gmag;
+              edgeCount++;
+              if (gmag > 38) highContrast++;
+            }
+          }
+        }
+        const std = Math.sqrt(varSum / (S * S));
+        const edge = edgeCount > 0 ? edgeSum / edgeCount : 0;
+        const contrastPct = edgeCount > 0 ? (highContrast / edgeCount) * 100 : 0;
+        if (mean < 30) {
+          return { ok: false, reason: `Too dark (brightness ${Math.round(mean)}/255). Turn on a light or uncover the camera and retake.`, mean: Math.round(mean), std: Math.round(std), edge: Math.round(edge) };
+        }
+        if (mean > 240) {
+          return { ok: false, reason: `Overexposed / blank white (${Math.round(mean)}/255). Step back from direct glare and retake.`, mean: Math.round(mean), std: Math.round(std), edge: Math.round(edge) };
+        }
+        if (std < 20) {
+          return { ok: false, reason: 'Blank or solid-color frame detected. Hold your code inside the room with clear detail.', mean: Math.round(mean), std: Math.round(std), edge: Math.round(edge) };
+        }
+        if (edge < 8 || contrastPct < 3.0) {
+          return { ok: false, reason: 'Photo looks blurry or lacks crisp text/room edges. Hold steady and retake closer to the code.', mean: Math.round(mean), std: Math.round(std), edge: Math.round(edge) };
+        }
+        return { ok: true, reason: 'Clear room & contrast detected', mean: Math.round(mean), std: Math.round(std), edge: Math.round(edge), contrastPct: Math.round(contrastPct * 10) / 10 };
+      } catch {
+        return { ok: false, reason: 'Could not inspect this photo. Please try retaking it.', mean: 0, std: 0, edge: 0 };
+      }
+    }
+    let _tesseractPromise = null;
+    function loadTesseractJs() {
+      if (window.Tesseract) return Promise.resolve(window.Tesseract);
+      if (_tesseractPromise) return _tesseractPromise;
+      _tesseractPromise = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        s.async = true;
+        s.onload = () => (window.Tesseract ? resolve(window.Tesseract) : reject(new Error('OCR unavailable')));
+        s.onerror = () => reject(new Error('OCR CDN unreachable'));
+        document.head.appendChild(s);
+      });
+      return _tesseractPromise;
+    }
+    const normalizeOcrCode = (str) => String(str || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1').replace(/S/g, '5');
+    async function runProofOcrCheck(file, expectedCode) {
+      try {
+        const T = await loadTesseractJs();
+        const res = await T.recognize(file, 'eng', { logger: () => {} });
+        const rawText = (res && res.data && res.data.text) ? res.data.text : '';
+        const normText = normalizeOcrCode(rawText);
+        const normExp = normalizeOcrCode(expectedCode);
+        const suffix = normExp.replace(/^DD/, '');
+        if (normText.includes(normExp) || (suffix.length === 4 && normText.includes(suffix))) {
+          return { status: 'match', raw: rawText.slice(0, 60) };
+        }
+        return { status: 'manual', raw: rawText.slice(0, 60) };
+      } catch {
+        return { status: 'error', raw: '' };
+      }
+    }
     const parseProofMeta = (amenities) => {
       if (!Array.isArray(amenities)) return null;
       const raw = amenities.find((a) => typeof a === 'string' && a.startsWith('DDProof:'));
       if (!raw) return null;
       const parts = raw.slice('DDProof:'.length).split('|');
-      const meta = { code: parts[0] || '', gps: 'none', km: null, acc: null, fresh: 'unknown', dist: '', nearest: '' };
+      const meta = { code: parts[0] || '', gps: 'none', km: null, acc: null, fresh: 'unknown', dist: '', nearest: '', ocr: 'none', b: null, e: null };
       parts.slice(1).forEach((seg) => {
         const [k, v] = seg.split('=');
         if (!k || v === undefined) return;
@@ -784,6 +924,9 @@
         if (k === 'fresh') meta.fresh = v;
         if (k === 'dist') meta.dist = v;
         if (k === 'near') meta.nearest = v;
+        if (k === 'ocr') meta.ocr = v;
+        if (k === 'b') meta.b = Number(v);
+        if (k === 'e') meta.e = Number(v);
       });
       return meta;
     };
@@ -3779,15 +3922,28 @@
                       <div className="flex items-center justify-between gap-2 text-xs">
                         <div className="flex items-center gap-2">
                           <span className="opacity-70 font-semibold">Showing {Math.min(visibleLimit, filteredProperties.length)} of {filteredProperties.length}</span>
-                          {hiddenIds.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => setShowBinModal(true)}
-                              className="px-2.5 py-1 rounded-full dd-surface-alt text-[10px] font-bold flex items-center gap-1 hover:opacity-100 opacity-85 active:scale-95 dd-spring"
-                            >
-                              <span>Bin ({hiddenIds.length})</span>
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => setShowRoommates(true)}
+                            className="px-2.5 py-1 rounded-full bg-[#6D28D9]/12 text-[#6D28D9] dark:bg-[#FCD34D]/15 dark:text-[#FCD34D] border border-[#6D28D9]/25 dark:border-[#FCD34D]/30 text-[10px] font-extrabold flex items-center gap-1 active:scale-95 dd-spring"
+                          >
+                            <Icon name="users" className="w-3 h-3" />
+                            <span>Campus Hub</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowBinModal(true)}
+                            className={`px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 active:scale-95 dd-spring ${
+                              hiddenIds.length > 0
+                                ? 'bg-[#F59E51]/20 text-[#B45309] dark:text-[#FCD34D] border border-[#F59E51]/35'
+                                : 'dd-surface-alt opacity-70 hover:opacity-100'
+                            }`}
+                          >
+                            <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" />
+                            </svg>
+                            <span>Bin{hiddenIds.length > 0 ? ` (${hiddenIds.length})` : ''}</span>
+                          </button>
                         </div>
                         <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="px-3 py-1.5 rounded-full dd-surface text-xs font-bold outline-none">
                           <option value="featured">Sort: Featured First</option>
@@ -3809,7 +3965,7 @@
                             avgRating={getAvgRating(p.id)}
                             onToggleSave={toggleFavorite}
                             onToggleCompare={toggleCompare}
-                            onHide={(!viewProfile?.is_admin && p.owner_id !== authUser?.id) ? hideListing : null}
+                            onHide={hideListing}
                             onPeek={(item) => setPeekProp(item)}
                             onClick={() => openPropertySmooth(p)}
                           />
@@ -4338,7 +4494,7 @@
               }}
               onUpdateGallery={(nextUrls) => handleAdminUpdateGallery(selectedProperty.id, nextUrls)}
               onEditDetails={(p) => { setSelectedProperty(null); setEditingProperty(p); }}
-              onHide={(!viewProfile?.is_admin && selectedProperty.owner_id !== authUser?.id) ? () => { const target = selectedProperty; closePropertySmooth(); hideListing(target); } : null}
+              onHide={() => { const target = selectedProperty; closePropertySmooth(); hideListing(target); }}
               onClose={closePropertySmooth}
               pushNotif={pushNotif}
             />
@@ -4949,6 +5105,15 @@
                     )}
                     {proofMeta?.fresh === 'old' && (
                       <span className="px-2 py-0.5 rounded-full bg-[#F59E51]/25 text-[#B45309] dark:text-[#FCD34D]">Older file — inspect date</span>
+                    )}
+                    {proofMeta?.ocr === 'match' && (
+                      <span className="px-2 py-0.5 rounded-full bg-[#10B981]/20 text-[#059669] dark:text-[#34D399]">OCR Matched {proofMeta.code}</span>
+                    )}
+                    {proofMeta?.ocr === 'manual' && (
+                      <span className="px-2 py-0.5 rounded-full bg-[#F59E51]/25 text-[#B45309] dark:text-[#FCD34D]">OCR Needs Manual Check</span>
+                    )}
+                    {proofMeta?.b !== null && proofMeta?.b !== undefined && (
+                      <span className="px-2 py-0.5 rounded-full bg-black/10 dark:bg-white/15 opacity-80">Bright {proofMeta.b}/255 · Edge {proofMeta.e ?? '-'}</span>
                     )}
                   </div>
                   {proofPhotos[0] && (
@@ -5640,6 +5805,29 @@
                         <div className="opacity-70">{m.driver_name} ({m.phone}) • Base {formatMWK(m.base_rate_mwk)} + {formatMWK(m.per_km_rate_mwk)}/km • {m.helpers_included} helpers</div>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
+                        {m.user_id && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                const { data } = await sb.storage.from('property-photos').list(`${m.user_id}/fleet-proof`);
+                                if (!data || data.length === 0) {
+                                  pushNotif('No proof docs yet', 'This mover has not uploaded ID/vehicle proof photos.', 'info', true);
+                                  return;
+                                }
+                                data.slice(0, 2).forEach((file) => {
+                                  const { data: pub } = sb.storage.from('property-photos').getPublicUrl(`${m.user_id}/fleet-proof/${file.name}`);
+                                  if (pub && pub.publicUrl) window.open(pub.publicUrl, '_blank', 'noopener,noreferrer');
+                                });
+                              } catch (err) {
+                                pushNotif('Could not load proof', err.message || 'Check Storage policies.', 'error');
+                              }
+                            }}
+                            className="px-3 py-1.5 rounded-full bg-[#6D28D9]/15 text-[#6D28D9] dark:text-[#FCD34D] font-bold"
+                          >
+                            View Proof ({m.company_name.slice(0, 10)})
+                          </button>
+                        )}
                         <button onClick={() => onUpdateMoverStatus(m.id, 'approved')} className="px-3 py-1.5 rounded-full bg-[#10B981]/15 text-[#10B981] font-bold">Approve &amp; Go Live</button>
                         <button onClick={() => onUpdateMoverStatus(m.id, 'rejected', rejectReason.trim() || 'Vehicle details incomplete')} className="px-3 py-1.5 rounded-full bg-red-500/15 text-red-500 font-bold">Decline</button>
                         <button onClick={() => onDeleteMover(m.id)} className="px-3 py-1.5 rounded-full dd-surface font-bold">Remove</button>
@@ -6100,6 +6288,70 @@
       const [perKmRateMwk, setPerKmRateMwk] = useState(String(myMover?.per_km_rate_mwk || 1000));
       const [helpersIncluded, setHelpersIncluded] = useState(String(myMover?.helpers_included ?? 2));
       const [busy, setBusy] = useState(false);
+      const [fleetCode, setFleetCode] = useState(() => genProofCode().replace('DD-', 'DF-'));
+      const [licenseFile, setLicenseFile] = useState(null);
+      const [licenseThumb, setLicenseThumb] = useState('');
+      const [plateFile, setPlateFile] = useState(null);
+      const [plateThumb, setPlateThumb] = useState('');
+      const [fleetGps, setFleetGps] = useState(null);
+      const [fleetGpsBusy, setFleetGpsBusy] = useState(false);
+      const [fleetErr, setFleetErr] = useState('');
+      const [fleetCheckBusy, setFleetCheckBusy] = useState(false);
+      useEffect(() => {
+        if (!licenseFile) { setLicenseThumb(''); return; }
+        const u = URL.createObjectURL(licenseFile);
+        setLicenseThumb(u);
+        return () => URL.revokeObjectURL(u);
+      }, [licenseFile]);
+      useEffect(() => {
+        if (!plateFile) { setPlateThumb(''); return; }
+        const u = URL.createObjectURL(plateFile);
+        setPlateThumb(u);
+        return () => URL.revokeObjectURL(u);
+      }, [plateFile]);
+      const fleetGpsCheck = useMemo(() => {
+        if (!fleetGps) return { status: 'none', km: null, nearest: null, acc: null };
+        return evaluateGpsDistrictMatch(moverCity, fleetGps.lat, fleetGps.lon, fleetGps.acc);
+      }, [fleetGps, moverCity]);
+      const handleFleetGps = () => {
+        if (!navigator.geolocation) {
+          pushNotif('GPS unavailable', 'Allow location access on your phone to verify your base district.', 'error', true);
+          return;
+        }
+        setFleetGpsBusy(true);
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            setFleetGps({ lat: pos.coords.latitude, lon: pos.coords.longitude, acc: typeof pos.coords.accuracy === 'number' ? Math.round(pos.coords.accuracy) : null });
+            setFleetGpsBusy(false);
+            const ck = evaluateGpsDistrictMatch(moverCity, pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
+            if (ck.status === 'match') pushNotif('GPS verified!', `Inside ${moverCity} (${ck.km} km from centre).`, 'success', true);
+            else if (ck.status === 'mismatch') pushNotif('GPS far from base district', `${ck.km} km from ${moverCity} (near ${ck.nearest}).`, 'info', true);
+            else pushNotif('GPS captured', 'Location recorded for Admin review.', 'success', true);
+          },
+          () => {
+            setFleetGpsBusy(false);
+            pushNotif('Location denied', 'Allow location access to complete GPS check.', 'error', true);
+          },
+          { enableHighAccuracy: true, timeout: 10000 }
+        );
+      };
+      const handlePickFleetDoc = async (e, kind) => {
+        const f = (e.target.files || [])[0];
+        e.target.value = '';
+        if (!f) return;
+        setFleetErr('');
+        setFleetCheckBusy(true);
+        const q = await analyzeProofImageQuality(f);
+        setFleetCheckBusy(false);
+        if (!q.ok) {
+          setFleetErr(q.reason);
+          pushNotif('Photo rejected', q.reason, 'error', true);
+          return;
+        }
+        if (kind === 'license') setLicenseFile(f);
+        else setPlateFile(f);
+        pushNotif('Quality passed!', `${kind === 'license' ? 'Driver ID' : 'Vehicle/plate'} photo accepted for Admin review.`, 'success', true);
+      };
 
       const handleCatChange = (cat) => {
         setVehicleCat(cat);
@@ -6111,6 +6363,19 @@
         if (profile?.is_banned) { pushNotif('Account Suspended', 'Your account is suspended and cannot register or update vehicles.', 'error'); return; }
         if (!companyName.trim() || !driverName.trim()) return;
         setBusy(true);
+        // Upload private Proof-of-Fleet photos under <user_id>/fleet-proof/ (zero SQL required)
+        if (authUser?.id && sb && (licenseFile || plateFile)) {
+          try {
+            if (licenseFile) {
+              const lf = await compressImageFile(licenseFile);
+              await sb.storage.from('property-photos').upload(`${authUser.id}/fleet-proof/license-${fleetCode}.jpg`, lf, { upsert: true, contentType: lf.type || 'image/jpeg' });
+            }
+            if (plateFile) {
+              const pf = await compressImageFile(plateFile);
+              await sb.storage.from('property-photos').upload(`${authUser.id}/fleet-proof/vehicle-${fleetCode}.jpg`, pf, { upsert: true, contentType: pf.type || 'image/jpeg' });
+            }
+          } catch {}
+        }
         const payload = {
           user_id: authUser?.id,
           company_name: companyName.trim(),
@@ -6196,7 +6461,8 @@
               steps={[
                 { label: 'Fleet & City', done: companyName.trim().length >= 2 && driverName.trim().length >= 2 && phone.replace(/\D/g, '').length >= 9 },
                 { label: 'Vehicle', done: Boolean(vehicleCat && vehicleModel) },
-                { label: 'Rates', done: Number(baseRateMwk) >= 1000 && Number(perKmRateMwk) >= 100 }
+                { label: 'Rates', done: Number(baseRateMwk) >= 1000 && Number(perKmRateMwk) >= 100 },
+                { label: 'Proof', done: Boolean(licenseFile || plateFile) }
               ]}
             />
             <div>
@@ -6214,9 +6480,9 @@
               </div>
             </div>
             <div>
-              <label className="block text-[10px] font-bold opacity-65 uppercase mb-1">Base City</label>
+              <label className="block text-[10px] font-bold opacity-65 uppercase mb-1">Base District</label>
               <select value={moverCity} onChange={(e) => setMoverCity(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl dd-input">
-                {MALAWI_CITIES.filter((c) => c !== 'All Cities').map((c) => <option key={c} value={c}>{c}</option>)}
+                {Object.keys(CITY_AREAS).map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -6246,6 +6512,57 @@
                 <label className="block text-[10px] font-bold opacity-65 uppercase mb-1">Helpers</label>
                 <input required type="number" min="0" max="10" value={helpersIncluded} onChange={(e) => setHelpersIncluded(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl dd-input" />
               </div>
+            </div>
+            <div className="dd-surface-alt rounded-2xl p-3.5 space-y-2.5 border border-[#10B981]/30">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-extrabold text-[#059669] dark:text-[#34D399]">Proof-of-Fleet™ Verification</div>
+                  <div className="text-[10px] opacity-70">Private to Master Admin. Rejects blank, dark, or blurry photos automatically.</div>
+                </div>
+                <button type="button" onClick={() => setFleetCode(genProofCode().replace('DD-', 'DF-'))} className="text-[10px] font-bold px-2.5 py-1 rounded-full dd-surface shrink-0">
+                  {fleetCode}
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <label className="py-2.5 px-3 rounded-xl bg-[#1A0426] dark:bg-white text-white dark:text-[#1A0426] text-[11px] font-extrabold text-center cursor-pointer active:scale-95 dd-spring">
+                  {licenseFile ? '✓ ID / License Attached' : 'Snap Driver License / ID'}
+                  <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => handlePickFleetDoc(e, 'license')} />
+                </label>
+                <label className="py-2.5 px-3 rounded-xl bg-[#1A0426] dark:bg-white text-white dark:text-[#1A0426] text-[11px] font-extrabold text-center cursor-pointer active:scale-95 dd-spring">
+                  {plateFile ? '✓ Vehicle Photo Attached' : `Snap Vehicle / Plate (${fleetCode})`}
+                  <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => handlePickFleetDoc(e, 'plate')} />
+                </label>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={handleFleetGps}
+                  disabled={fleetGpsBusy}
+                  className={`flex-1 py-2 px-3 rounded-xl text-[11px] font-bold active:scale-95 dd-spring disabled:opacity-60 ${
+                    fleetGpsCheck.status === 'match'
+                      ? 'bg-[#10B981]/20 text-[#059669] dark:text-[#34D399]'
+                      : fleetGpsCheck.status === 'mismatch'
+                        ? 'bg-[#F59E51]/25 text-[#B45309] dark:text-[#FCD34D]'
+                        : 'dd-surface'
+                  }`}
+                >
+                  {fleetGpsBusy
+                    ? 'Checking GPS...'
+                    : fleetGpsCheck.status === 'match'
+                      ? `GPS ✓ Inside ${moverCity} (${fleetGpsCheck.km} km)`
+                      : fleetGpsCheck.status === 'mismatch'
+                        ? `GPS Far (${fleetGpsCheck.km} km from ${moverCity})`
+                        : `Verify GPS in ${moverCity}`}
+                </button>
+              </div>
+              {(licenseThumb || plateThumb) && (
+                <div className="flex gap-2">
+                  {licenseThumb && <img src={licenseThumb} alt="License preview" className="w-16 h-12 rounded-lg object-cover border border-black/10" />}
+                  {plateThumb && <img src={plateThumb} alt="Vehicle preview" className="w-16 h-12 rounded-lg object-cover border border-black/10" />}
+                </div>
+              )}
+              {fleetCheckBusy && <div className="text-[11px] font-bold opacity-75">Scanning photo brightness &amp; sharpness...</div>}
+              {fleetErr && <div className="p-2 rounded-xl bg-red-500/12 border border-red-500/35 text-[11px] font-semibold text-red-600 dark:text-red-300">✕ {fleetErr}</div>}
             </div>
             <button disabled={busy} className="w-full py-3 rounded-full dd-plum-grad text-white font-bold active:scale-95 dd-spring">
               {busy ? 'Submitting...' : myMover ? 'Update & Submit for Approval' : 'Submit Vehicle for Admin Approval'}
@@ -6382,6 +6699,10 @@
       const [proofFile, setProofFile] = useState(null);
       const [proofThumbUrl, setProofThumbUrl] = useState('');
       const [proofFresh, setProofFresh] = useState('unknown');
+      const [proofQuality, setProofQuality] = useState(null);
+      const [proofCheckBusy, setProofCheckBusy] = useState(false);
+      const [proofOcr, setProofOcr] = useState('none');
+      const [proofError, setProofError] = useState('');
       const [proofGps, setProofGps] = useState(null);
       useEffect(() => {
         if (!proofFile) { setProofThumbUrl(''); return; }
@@ -6473,6 +6794,9 @@
         setFileRoomTags([]);
         setProofFile(null);
         setProofFresh('unknown');
+        setProofQuality(null);
+        setProofOcr('none');
+        setProofError('');
         setProofGps(null);
         setProofCode(genProofCode());
         setMapPinUrl('');
@@ -6613,6 +6937,9 @@
             proofGpsCheck.km !== null ? `km=${proofGpsCheck.km}` : '',
             proofGpsCheck.acc !== null ? `acc=${proofGpsCheck.acc}` : '',
             `fresh=${proofFresh}`,
+            proofQuality ? `b=${proofQuality.mean}` : '',
+            proofQuality ? `e=${proofQuality.edge}` : '',
+            proofOcr && proofOcr !== 'none' && proofOcr !== 'checking' ? `ocr=${proofOcr}` : '',
             `dist=${city}`,
             proofGpsCheck.nearest ? `near=${proofGpsCheck.nearest}` : ''
           ].filter(Boolean);
@@ -7115,12 +7442,33 @@
                     accept="image/*"
                     capture="environment"
                     className="hidden"
-                    onChange={(e) => {
+                    onChange={async (e) => {
                       const f = (e.target.files || [])[0];
+                      e.target.value = '';
                       if (!f) return;
+                      setProofError('');
+                      setProofCheckBusy(true);
+                      const q = await analyzeProofImageQuality(f);
+                      setProofCheckBusy(false);
+                      if (!q.ok) {
+                        setProofFile(null);
+                        setProofQuality(null);
+                        setProofError(q.reason);
+                        pushNotif('Proof photo rejected', q.reason, 'error', true);
+                        return;
+                      }
                       const ageMs = Math.max(0, Date.now() - (f.lastModified || 0));
                       setProofFresh(ageMs <= 15 * 60 * 1000 ? 'live' : 'old');
+                      setProofQuality(q);
                       setProofFile(f);
+                      setProofOcr('checking');
+                      const ocrRes = await runProofOcrCheck(f, proofCode);
+                      setProofOcr(ocrRes.status);
+                      if (ocrRes.status === 'match') {
+                        pushNotif('Code detected!', `Read ${proofCode} on-device. Admin still gives final approval.`, 'success', true);
+                      } else {
+                        pushNotif('Quality passed!', 'Could not auto-read the code — submitted for Admin manual check so a glitch never blocks you.', 'info', true);
+                      }
                     }}
                   />
                 </label>
@@ -7151,20 +7499,37 @@
                 <div className="flex items-center gap-2.5 p-2 rounded-xl dd-surface">
                   <img src={proofThumbUrl} alt="Proof preview" className="w-12 h-12 rounded-lg object-cover shrink-0" />
                   <div className="min-w-0 flex-1 text-[10px] space-y-0.5">
-                    <div className="font-bold truncate">
-                      {proofFresh === 'live' ? '✓ Live capture (< 15 min)' : '⚠ Older file detected — retake live if possible'}
+                    <div className="font-bold text-[#059669] dark:text-[#34D399] truncate">
+                      {proofOcr === 'checking'
+                        ? 'Scanning for code on-device...'
+                        : proofOcr === 'match'
+                          ? `✓ Code ${proofCode} detected · Admin confirms final`
+                          : `✓ Quality OK · ${proofFresh === 'live' ? 'Live (<15m)' : 'Older file'}`}
                     </div>
-                    <div className="opacity-70">
-                      Private: only Admins see this photo to verify code <strong>{proofCode}</strong>.
+                    <div className="opacity-75 leading-snug">
+                      {proofOcr === 'match'
+                        ? 'Auto-read matched your code. Admin still verifies before going live. '
+                        : proofOcr === 'manual'
+                          ? 'Auto-read missed the code — Admin will verify visually (you are not blocked). '
+                          : ''}
+                      {proofQuality ? `Brightness ${proofQuality.mean}/255 · Edge ${proofQuality.edge}.` : ''}
                     </div>
                   </div>
                   <button
                     type="button"
-                    onClick={() => { setProofFile(null); setProofFresh('unknown'); }}
+                    onClick={() => { setProofFile(null); setProofQuality(null); setProofFresh('unknown'); setProofError(''); }}
                     className="text-[10px] font-bold text-red-500 px-2 py-1"
                   >
                     Remove
                   </button>
+                </div>
+              )}
+              {proofCheckBusy && (
+                <div className="text-[11px] font-bold opacity-75 px-1">Scanning photo brightness, blur &amp; contrast...</div>
+              )}
+              {proofError && (
+                <div className="p-2.5 rounded-xl bg-red-500/12 border border-red-500/35 text-[11px] font-semibold text-red-600 dark:text-red-300 leading-snug">
+                  ✕ {proofError}
                 </div>
               )}
             </div>
@@ -8461,20 +8826,22 @@
       const [hubTab, setHubTab] = useState('roommate'); // 'roommate' | 'ogula'
       const [list, setList] = useState(loadList);
       const [showForm, setShowForm] = useState(false);
-      const [cityFilter, setCityFilter] = useState('All Cities');
+      const [cityFilter, setCityFilter] = useState('Zomba');
       const [habitFilter, setHabitFilter] = useState('All');
 
       const [applicantType, setApplicantType] = useState('student');
       const [displayName, setDisplayName] = useState(profile?.full_name || '');
       const [city, setCity] = useState('Zomba');
       const [area, setArea] = useState('');
-      const [campusOrRole, setCampusOrRole] = useState(MALAWI_COLLEGES[0]);
+      const districtColleges = useMemo(() => getCollegesForDistrict(city), [city]);
+      const [campusOrRole, setCampusOrRole] = useState(() => getCollegesForDistrict('Zomba')[0]);
       const [budget, setBudget] = useState('');
       const [genderPref, setGenderPref] = useState('Same Gender Only');
       const [habit, setHabit] = useState('Quiet / Early');
       const [roomType, setRoomType] = useState('Double Room');
       const [dateFrom, setDateFrom] = useState('');
       const [dateTo, setDateTo] = useState('');
+      const [includeBonda, setIncludeBonda] = useState(false);
       const [bondaStartWeeks, setBondaStartWeeks] = useState(''); // '' = none, '1'..'4'
       const [bondaEndWeeks, setBondaEndWeeks] = useState(''); // '' = none, '1'..'4'
       const [matesCount, setMatesCount] = useState('2 mates');
@@ -8487,7 +8854,7 @@
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch {}
       };
 
-      const hasBondaWindow = Boolean(bondaStartWeeks || bondaEndWeeks);
+      const hasBondaWindow = includeBonda && Boolean(bondaStartWeeks || bondaEndWeeks);
 
       const submit = (e) => {
         e.preventDefault();
@@ -8516,13 +8883,14 @@
           campus_or_role: campusOrRole.trim() || MALAWI_COLLEGES[0],
           budget_mwk: Math.max(0, Number(String(budget).replace(/\D/g, '')) || 0),
           gender_pref: genderPref,
-          habit,
+          habit: (hubTab === 'roommate' || includeBonda) ? habit : '',
           room_type: roomType,
           date_from: dateFrom,
           date_to: dateTo,
-          bonda_start_weeks: hubTab === 'ogula' ? bondaStartWeeks : '',
-          bonda_end_weeks: hubTab === 'ogula' ? bondaEndWeeks : '',
-          mates_count: hubTab === 'ogula' && hasBondaWindow ? matesCount : '',
+          has_bonda: hubTab === 'ogula' && includeBonda,
+          bonda_start_weeks: (hubTab === 'ogula' && includeBonda) ? bondaStartWeeks : '',
+          bonda_end_weeks: (hubTab === 'ogula' && includeBonda) ? bondaEndWeeks : '',
+          mates_count: hasBondaWindow ? matesCount : '',
           whatsapp_phone: '265' + cleanDigits,
           about_note: aboutNote.trim().slice(0, 140),
           verification_status: 'pending',
@@ -8534,6 +8902,7 @@
         setAboutNote('');
         setDateFrom('');
         setDateTo('');
+        setIncludeBonda(false);
         setBondaStartWeeks('');
         setBondaEndWeeks('');
         pushNotif(
@@ -8548,7 +8917,7 @@
         const rawType = r.post_type || 'roommate';
         const pt = rawType === 'temp_cover' || rawType === 'bonda' ? 'ogula' : rawType;
         if (pt !== hubTab) return false;
-        if (cityFilter !== 'All Cities' && r.city !== cityFilter) return false;
+        if (r.city !== cityFilter) return false;
         if (hubTab === 'roommate' && habitFilter !== 'All' && r.habit !== habitFilter) return false;
         return true;
       });
@@ -8569,18 +8938,18 @@
       const curMeta = tabMeta[hubTab];
 
       return (
-        <div onClick={onClose} className="fixed inset-0 z-50 bg-[#0D0417]/75 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-          <div onClick={(e) => e.stopPropagation()} className="dd-surface rounded-t-[28px] sm:rounded-[28px] max-w-md w-full max-h-[92vh] overflow-y-auto dd-sheet shadow-2xl">
-            <div className="p-5 pb-4 dd-plum-grad text-white sticky top-0 z-10 space-y-3">
-              <div className="flex justify-between items-start gap-2">
-                <div>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-white/20">Student Noticeboard</span>
-                  <h3 className="font-display text-xl font-extrabold mt-1">Campus Hub</h3>
-                  <p className="text-[11px] opacity-85">{curMeta.desc}</p>
-                </div>
-                <button type="button" onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0">
-                  <Icon name="close" className="w-4 h-4" />
+        <div className="fixed inset-0 z-50 dd-bg overflow-y-auto">
+          <div className="min-h-full max-w-2xl mx-auto pb-24">
+            <div className="p-5 pb-4 dd-plum-grad text-white sticky top-0 z-20 space-y-3 shadow-lg">
+              <div className="flex items-center gap-3">
+                <button type="button" onClick={onClose} aria-label="Back" className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center shrink-0 active:scale-95 dd-spring">
+                  <span className="text-lg font-bold leading-none">←</span>
                 </button>
+                <div className="min-w-0 flex-1">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-white/20">Student Hub</span>
+                  <h3 className="font-display text-xl font-extrabold mt-0.5 leading-tight">Campus Hub</h3>
+                  <p className="text-[11px] opacity-85 truncate">{curMeta.desc}</p>
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-black/20">
                 {[
@@ -8602,21 +8971,21 @@
             </div>
 
             <div className="p-4 space-y-3.5">
-              <div className="flex gap-2">
+              {showForm && (
                 <button
                   type="button"
-                  onClick={() => setShowForm((v) => !v)}
-                  className={`flex-1 py-2.5 rounded-full text-xs font-extrabold ${darkMode ? 'dd-amber-grad text-[#1A0426]' : 'dd-plum-grad text-white'}`}
+                  onClick={() => setShowForm(false)}
+                  className="w-full py-2.5 rounded-full dd-surface-alt text-xs font-extrabold"
                 >
-                  {showForm ? '← Back to Browse' : curMeta.btn}
+                  ← Back to Student Feed
                 </button>
-              </div>
+              )}
 
               {showForm ? (
                 <form onSubmit={submit} className="space-y-2.5 dd-surface-alt rounded-2xl p-3.5">
                   {hubTab === 'roommate' && (
                     <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-black/5 dark:bg-white/10">
-                      <button type="button" onClick={() => { setApplicantType('student'); setCampusOrRole(MALAWI_COLLEGES[0]); }} className={`py-2 rounded-lg text-[11px] font-extrabold ${applicantType === 'student' ? 'bg-white text-[#1A0426] shadow-sm' : 'opacity-70'}`}>
+                      <button type="button" onClick={() => { setApplicantType('student'); setCampusOrRole(getCollegesForDistrict(city)[0]); }} className={`py-2 rounded-lg text-[11px] font-extrabold ${applicantType === 'student' ? 'bg-white text-[#1A0426] shadow-sm' : 'opacity-70'}`}>
                         Student (ID)
                       </button>
                       <button type="button" onClick={() => { setApplicantType('non_student'); setCampusOrRole(''); }} className={`py-2 rounded-lg text-[11px] font-extrabold ${applicantType === 'non_student' ? 'bg-white text-[#1A0426] shadow-sm' : 'opacity-70'}`}>
@@ -8626,14 +8995,24 @@
                   )}
                   <input required placeholder="First name / Display name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="w-full px-3 py-2 rounded-xl dd-input text-xs" />
                   <div className="grid grid-cols-2 gap-2">
-                    <select value={city} onChange={(e) => setCity(e.target.value)} className="px-3 py-2 rounded-xl dd-input text-xs">
-                      {MALAWI_CITIES.filter((c) => c !== 'All Cities').map((c) => <option key={c}>{c}</option>)}
+                    <select
+                      value={city}
+                      onChange={(e) => {
+                        const nextDist = e.target.value;
+                        setCity(nextDist);
+                        if (hubTab === 'ogula' || applicantType === 'student') {
+                          setCampusOrRole(getCollegesForDistrict(nextDist)[0]);
+                        }
+                      }}
+                      className="px-3 py-2 rounded-xl dd-input text-xs"
+                    >
+                      {Object.keys(CITY_AREAS).map((c) => <option key={c} value={c}>{c}</option>)}
                     </select>
                     <input placeholder={hubTab === 'roommate' ? 'Area (e.g. Matawale)' : 'Hostel / Block'} value={area} onChange={(e) => setArea(e.target.value)} className="px-3 py-2 rounded-xl dd-input text-xs" />
                   </div>
                   {(hubTab === 'ogula' || applicantType === 'student') ? (
                     <select value={campusOrRole} onChange={(e) => setCampusOrRole(e.target.value)} className="w-full px-3 py-2 rounded-xl dd-input text-xs">
-                      {MALAWI_COLLEGES.map((col) => <option key={col}>{col}</option>)}
+                      {districtColleges.map((col) => <option key={col} value={col}>{col}</option>)}
                     </select>
                   ) : (
                     <input required placeholder="Work / Occupation (e.g. Nurse, Analyst)" value={campusOrRole} onChange={(e) => setCampusOrRole(e.target.value)} className="w-full px-3 py-2 rounded-xl dd-input text-xs" />
@@ -8652,42 +9031,58 @@
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-[#804A8A]/20 p-2.5 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-extrabold">Optional Bonda Period</span>
-                          <span className="text-[10px] opacity-60">Only with this Ogula</span>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
+                      <div className={`rounded-xl border p-2.5 space-y-2 transition-colors ${includeBonda ? 'border-[#F59E51]/50 bg-[#F59E51]/10' : 'border-[#804A8A]/20'}`}>
+                        <label className="flex items-center justify-between gap-2 cursor-pointer select-none">
                           <div>
-                            <label className="text-[10px] font-bold opacity-65 block mb-0.5">At start</label>
-                            <select value={bondaStartWeeks} onChange={(e) => setBondaStartWeeks(e.target.value)} className="w-full px-2.5 py-1.5 rounded-lg dd-input text-xs">
-                              <option value="">— (None)</option>
-                              <option value="1">1 week</option>
-                              <option value="2">2 weeks</option>
-                              <option value="3">3 weeks</option>
-                              <option value="4">4 weeks</option>
-                            </select>
+                            <div className="text-[11px] font-extrabold">Include Bonda period?</div>
+                            <div className="text-[10px] opacity-65">Toggle on only if sharing a room during Bonda weeks</div>
                           </div>
-                          <div>
-                            <label className="text-[10px] font-bold opacity-65 block mb-0.5">At end</label>
-                            <select value={bondaEndWeeks} onChange={(e) => setBondaEndWeeks(e.target.value)} className="w-full px-2.5 py-1.5 rounded-lg dd-input text-xs">
-                              <option value="">— (None)</option>
-                              <option value="1">1 week</option>
-                              <option value="2">2 weeks</option>
-                              <option value="3">3 weeks</option>
-                              <option value="4">4 weeks</option>
-                            </select>
-                          </div>
-                        </div>
-                        {hasBondaWindow && (
-                          <div>
-                            <label className="text-[10px] font-bold opacity-65 block mb-0.5">Sharing with (during Bonda)</label>
-                            <select value={matesCount} onChange={(e) => setMatesCount(e.target.value)} className="w-full px-2.5 py-1.5 rounded-lg dd-input text-xs">
-                              <option>1 mate</option>
-                              <option>2 mates</option>
-                              <option>3 mates</option>
-                            </select>
-                          </div>
+                          <input
+                            type="checkbox"
+                            checked={includeBonda}
+                            onChange={(e) => {
+                              const on = e.target.checked;
+                              setIncludeBonda(on);
+                              if (!on) { setBondaStartWeeks(''); setBondaEndWeeks(''); }
+                            }}
+                            className="w-4 h-4 rounded accent-[#F59E51] shrink-0"
+                          />
+                        </label>
+                        {includeBonda && (
+                          <>
+                            <div className="grid grid-cols-2 gap-2 pt-1">
+                              <div>
+                                <label className="text-[10px] font-bold opacity-65 block mb-0.5">Bonda at start</label>
+                                <select value={bondaStartWeeks} onChange={(e) => setBondaStartWeeks(e.target.value)} className="w-full px-2.5 py-1.5 rounded-lg dd-input text-xs">
+                                  <option value="">— (None)</option>
+                                  <option value="1">1 week</option>
+                                  <option value="2">2 weeks</option>
+                                  <option value="3">3 weeks</option>
+                                  <option value="4">4 weeks</option>
+                                </select>
+                              </div>
+                              <div>
+                                <label className="text-[10px] font-bold opacity-65 block mb-0.5">Bonda at end</label>
+                                <select value={bondaEndWeeks} onChange={(e) => setBondaEndWeeks(e.target.value)} className="w-full px-2.5 py-1.5 rounded-lg dd-input text-xs">
+                                  <option value="">— (None)</option>
+                                  <option value="1">1 week</option>
+                                  <option value="2">2 weeks</option>
+                                  <option value="3">3 weeks</option>
+                                  <option value="4">4 weeks</option>
+                                </select>
+                              </div>
+                            </div>
+                            {hasBondaWindow && (
+                              <div>
+                                <label className="text-[10px] font-bold opacity-65 block mb-0.5">Sharing with (during Bonda)</label>
+                                <select value={matesCount} onChange={(e) => setMatesCount(e.target.value)} className="w-full px-2.5 py-1.5 rounded-lg dd-input text-xs">
+                                  <option>1 mate</option>
+                                  <option>2 mates</option>
+                                  <option>3 mates</option>
+                                </select>
+                              </div>
+                            )}
+                          </>
                         )}
                       </div>
 
@@ -8716,21 +9111,29 @@
                     />
                   )}
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <input required type="number" min="1" placeholder={hubTab === 'roommate' ? 'Budget share (MWK)' : 'Cost share (MWK)'} value={budget} onChange={(e) => setBudget(e.target.value)} className="px-3 py-2 rounded-xl dd-input text-xs" />
+                  <div className={`grid gap-2 ${hubTab === 'roommate' || includeBonda ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                    <input
+                      required
+                      type="number"
+                      min="1"
+                      placeholder={hubTab === 'roommate' ? 'Budget share (MWK)' : (includeBonda ? 'Cost share (MWK)' : 'Cost (MWK)')}
+                      value={budget}
+                      onChange={(e) => setBudget(e.target.value)}
+                      className="px-3 py-2 rounded-xl dd-input text-xs"
+                    />
                     {hubTab === 'roommate' ? (
                       <select value={genderPref} onChange={(e) => setGenderPref(e.target.value)} className="px-3 py-2 rounded-xl dd-input text-xs">
                         <option>Same Gender Only</option>
                         <option>Any Gender</option>
                       </select>
-                    ) : (
+                    ) : includeBonda ? (
                       <select value={habit} onChange={(e) => setHabit(e.target.value)} className="px-3 py-2 rounded-xl dd-input text-xs">
                         <option>Quiet / Exam Study</option>
                         <option>Flexible</option>
                         <option>Early Riser</option>
                         <option>No Smoking</option>
                       </select>
-                    )}
+                    ) : null}
                   </div>
 
                   {hubTab === 'roommate' && (
@@ -8746,19 +9149,22 @@
                     <span className="text-xs font-extrabold opacity-70">+265</span>
                     <input required type="tel" inputMode="numeric" placeholder="999 123 456" value={phoneDigits} onChange={(e) => setPhoneDigits(e.target.value)} className="flex-1 bg-transparent outline-none text-xs" />
                   </div>
-                  <input placeholder={hubTab === 'ogula' ? 'Short note (e.g. exam week, bring mattress)' : 'Short intro (optional)'} maxLength={140} value={aboutNote} onChange={(e) => setAboutNote(e.target.value)} className="w-full px-3 py-2 rounded-xl dd-input text-xs" />
+                  <input placeholder={hubTab === 'ogula' ? (includeBonda ? 'Short note (e.g. exam week, bring mattress)' : 'Short note (e.g. bring mattress, dates flexible)') : 'Short intro (optional)'} maxLength={140} value={aboutNote} onChange={(e) => setAboutNote(e.target.value)} className="w-full px-3 py-2 rounded-xl dd-input text-xs" />
                   <button type="submit" className={`w-full py-3 rounded-full text-xs font-extrabold ${darkMode ? 'dd-amber-grad text-[#1A0426]' : 'dd-plum-grad text-white'}`}>
                     Publish {curMeta.label} Post
                   </button>
                 </form>
               ) : (
                 <>
-                  <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-                    {MALAWI_CITIES.map((c) => (
-                      <button key={c} type="button" onClick={() => setCityFilter(c)} className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap ${cityFilter === c ? 'dd-plum-grad text-white' : 'dd-surface-alt opacity-75'}`}>
-                        {c}
-                      </button>
-                    ))}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold opacity-70 shrink-0">District</span>
+                    <select
+                      value={cityFilter}
+                      onChange={(e) => setCityFilter(e.target.value)}
+                      className="flex-1 px-3 py-1.5 rounded-xl dd-input text-xs font-bold"
+                    >
+                      {Object.keys(CITY_AREAS).map((d) => <option key={d} value={d}>{d}</option>)}
+                    </select>
                   </div>
                   {hubTab === 'roommate' && (
                     <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
@@ -8787,7 +9193,7 @@
                                 <div className="text-[11px] opacity-70">{r.area}, {r.city} · {r.campus_or_role}</div>
                               </div>
                               <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-amber-500/15 text-amber-600 dark:text-[#FCD34D] shrink-0">
-                                {isOgula ? 'Ogula' : 'Pending Check'}
+                                {isOgula ? (bondaLabel ? 'Ogula + Bonda' : 'Ogula') : 'Pending Check'}
                               </span>
                             </div>
                             <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
@@ -8825,6 +9231,15 @@
                 Arranged directly between students · Follow your campus residence rules.
               </p>
             </div>
+            {!showForm && (
+              <button
+                type="button"
+                onClick={() => setShowForm(true)}
+                className="fixed bottom-6 right-5 z-30 px-5 py-3.5 rounded-full dd-amber-grad text-[#1A0426] text-xs font-extrabold shadow-2xl active:scale-95 dd-spring flex items-center gap-1.5"
+              >
+                <span>{curMeta.btn}</span>
+              </button>
+            )}
           </div>
         </div>
       );
