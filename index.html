@@ -131,6 +131,8 @@
       0%   { transform: scale(0.9); opacity: 0.75; }
       100% { transform: scale(2.05); opacity: 0; }
     }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
     .dd-boot-beat { animation: bootBeatSwing 1.45s cubic-bezier(0.22, 1, 0.36, 1) infinite; will-change: transform; }
     .dd-boot-ring { animation: bootRingPulse 1.45s cubic-bezier(0.22, 1, 0.36, 1) infinite; will-change: transform, opacity; }
     .dd-boot-ring-2 { animation: bootRingPulse 1.45s cubic-bezier(0.22, 1, 0.36, 1) 0.72s infinite; will-change: transform, opacity; }
@@ -382,7 +384,16 @@
         <h1 class="dd-boot-title">DingDong.</h1>
         <p class="dd-boot-sub">Malawi Homes &amp; Movers</p>
       </div>
-      <div id="dd-orb" class="dd-orb">
+      <div style="position:relative;display:inline-flex;align-items:center;justify-content:center;">
+        <!-- DINGO_SPLASH_START (remove this block anytime to hide Dingo on splash) -->
+        <img
+          src="./dingo-splash.png"
+          alt="Dingo"
+          onerror="this.style.display='none'"
+          style="position:absolute;top:-74px;right:-30px;width:118px;height:118px;object-fit:contain;pointer-events:none;z-index:3;filter:drop-shadow(0 12px 18px rgba(0,0,0,.55));"
+        />
+        <!-- DINGO_SPLASH_END -->
+        <div id="dd-orb" class="dd-orb">
         <div class="dd-orb-ring"></div>
         <div class="dd-orb-ring dd-orb-ring-2"></div>
         <div class="dd-center-logo">
@@ -393,6 +404,7 @@
             <path d="M16.3 25.7C16.65 26.5 17.28 27 18 27C18.72 27 19.35 26.5 19.7 25.7" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
           </svg>
         </div>
+      </div>
       </div>
       <div class="dd-boot-bottom">
         <div id="dd-boot-status" style="text-align:center;font-size:12px;font-weight:600;color:rgba(255,255,255,.78);letter-spacing:.04em;">
@@ -1538,9 +1550,19 @@
         try { localStorage.setItem('dd_saved_searches_v1', JSON.stringify(next)); } catch {}
       };
 
+      const isPropertyVacantLive = (p) => {
+        if (!p) return false;
+        const st = String(p.status || 'live').toLowerCase();
+        if (st !== 'live' && st !== 'available' && st !== 'vacant') return false;
+        const occ = String(p.occupancy_status || '').toLowerCase();
+        if (occ && ['occupied', 'rented', 'taken', 'relist_check', 'disputed', 'unavailable'].includes(occ)) return false;
+        if (p.is_occupied === true || p.available === false) return false;
+        return true;
+      };
+
       const countSavedSearchMatches = (ss) => {
         return properties.filter((p) => {
-          if (p.status && p.status !== 'live') return false;
+          if (!isPropertyVacantLive(p)) return false;
           if (ss.city && ss.city !== 'All Cities' && p.city !== ss.city) return false;
           if (ss.type && ss.type !== 'All Types' && p.property_type !== ss.type) return false;
           if (ss.maxRent && Number(p.price_mwk) > Number(ss.maxRent)) return false;
@@ -1554,15 +1576,16 @@
       };
 
       const handleSaveCurrentSearch = () => {
+        const activeMaxRent = (Array.isArray(budgetRange) && budgetRange[1] < priceBounds.max) ? Number(budgetRange[1]) : null;
         const labelParts = [
           selectedCity !== 'All Cities' ? selectedCity : 'All Malawi',
           selectedType !== 'All Types' ? selectedType : 'Homes',
           searchQuery.trim() ? `"${searchQuery.trim()}"` : null,
-          maxRent ? `≤ ${formatCompactMWK(maxRent)}` : null
+          activeMaxRent ? `≤ ${formatCompactMWK(activeMaxRent)}` : null
         ].filter(Boolean);
         const label = labelParts.join(' · ');
         const exists = savedSearches.some((s) =>
-          s.city === selectedCity && s.type === selectedType && s.query === searchQuery.trim() && Number(s.maxRent || 0) === Number(maxRent || 0)
+          s.city === selectedCity && s.type === selectedType && s.query === searchQuery.trim() && Number(s.maxRent || 0) === Number(activeMaxRent || 0)
         );
         if (exists) {
           pushNotif('Already saved', 'We are already watching this exact search for new matches.', 'info', true);
@@ -1574,7 +1597,7 @@
           city: selectedCity,
           type: selectedType,
           query: searchQuery.trim(),
-          maxRent: maxRent || null
+          maxRent: activeMaxRent
         };
         const next = [item, ...savedSearches].slice(0, 6);
         persistSavedSearches(next);
@@ -1589,7 +1612,9 @@
         setSelectedCity(ss.city || 'All Cities');
         setSelectedType(ss.type || 'All Types');
         setSearchQuery(ss.query || '');
-        if (ss.maxRent) setMaxRent(Number(ss.maxRent));
+        if (ss.maxRent) {
+          setBudgetRange([priceBounds.min, Math.min(priceBounds.max, Number(ss.maxRent))]);
+        }
         pushNotif('Saved search applied', ss.label, 'info', false);
       };
 
@@ -1601,7 +1626,7 @@
         const seenSet = new Set(Array.isArray(seen) ? seen : []);
         const freshMatches = [];
         properties.forEach((p) => {
-          if (p.status && p.status !== 'live') return;
+          if (!isPropertyVacantLive(p)) return;
           if (seenSet.has(p.id)) return;
           const hit = savedSearches.find((ss) => {
             if (ss.city && ss.city !== 'All Cities' && p.city !== ss.city) return false;
@@ -2239,7 +2264,7 @@
 
       const liveProperties = useMemo(() => {
         return properties
-          .filter((p) => !p.status || p.status === 'live')
+          .filter(isPropertyVacantLive)
           .sort((a, b) => (b.is_featured ? 1 : 0) - (a.is_featured ? 1 : 0));
       }, [properties]);
 
@@ -2877,7 +2902,7 @@
                       </button>
                     </div>
 
-                    <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+                    <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
                       <div ref={cityRailRef} className="relative inline-flex items-center gap-1 p-1 rounded-full bg-white/10 shrink-0">
                         {cityPillStyle.ready && (
                           <span
@@ -2910,61 +2935,99 @@
                         })}
                       </div>
                       <button
+                        type="button"
                         onClick={() => setShowSavedOnly((v) => !v)}
-                        className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap flex items-center gap-1.5 dd-spring active:scale-95 ${
+                        className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap flex items-center gap-1.5 dd-spring active:scale-95 shrink-0 ${
                           showSavedOnly ? 'dd-amber-grad text-[#1A0426] shadow-sm' : 'bg-white/10 text-white/85 hover:bg-white/20'
                         }`}
                       >
-                        <span>♥</span>
+                        <Icon name="heart" className="w-3.5 h-3.5" />
                         <span>Saved ({favorites.length})</span>
                       </button>
+                      <button
+                        type="button"
+                        onClick={handleSaveCurrentSearch}
+                        className="px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap flex items-center gap-1.5 bg-white/15 text-[#FCD34D] hover:bg-white/25 dd-spring active:scale-95 shrink-0"
+                        title="Save this search for new home alerts"
+                      >
+                        <Icon name="bell" className="w-3.5 h-3.5" />
+                        <span>Save Search</span>
+                      </button>
                     </div>
+                    {savedSearches.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                        {savedSearches.map((ss) => (
+                          <div key={ss.id} className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-full bg-white/12 text-white text-[10px] font-bold">
+                            <button type="button" onClick={() => handleApplySavedSearch(ss)} className="hover:underline">
+                              {ss.label}
+                              <span className="ml-1 px-1.5 py-0.5 rounded-full bg-[#10B981]/30 text-[#6EE7B7]">{countSavedSearchMatches(ss)}</span>
+                            </button>
+                            <button type="button" onClick={() => handleRemoveSavedSearch(ss.id)} aria-label="Remove saved search" className="w-4 h-4 rounded-full hover:bg-white/20 flex items-center justify-center">
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </section>
 
 
-                  {/* Airbnb-style quick browse category strip */}
-                  <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar -mx-1 px-1">
-                    {[
-                      { label: 'All Homes', type: 'All Types', amenity: null, icon: '🏠' },
-                      { label: 'Bedsitter', type: 'Bedsitter', amenity: null, icon: '🛏️' },
-                      { label: 'Rooms', type: 'Room', amenity: null, icon: '🚪' },
-                      { label: 'Houses', type: 'House', amenity: null, icon: '🏡' },
-                      { label: 'Apartments', type: 'Apartment', amenity: null, icon: '🏢' },
-                      { label: 'Student Dorms', type: 'Student Dorm', amenity: null, icon: '🎓' },
-                      { label: 'Fenced', type: 'All Types', amenity: 'Wall Fence', icon: '🧱' },
-                      { label: 'Kitchen', type: 'All Types', amenity: 'Kitchen', icon: '🍳' },
-                      { label: 'Roommates', type: 'ROOMMATES_MODAL', amenity: null, icon: '🤝' },
-                    ].map((cat) => {
-                      const active = (cat.amenity ? selectedAmenity === cat.amenity : (selectedType === cat.type && !selectedAmenity));
-                      return (
-                        <button
-                          key={cat.label}
-                          type="button"
-                          onClick={() => {
-                            if (cat.type === 'ROOMMATES_MODAL') {
-                              setShowRoommates(true);
-                              return;
-                            }
-                            if (cat.amenity) {
-                              setSelectedType('All Types');
-                              setSelectedAmenity(selectedAmenity === cat.amenity ? null : cat.amenity);
-                            } else {
-                              setSelectedAmenity(null);
-                              setSelectedType(cat.type);
-                            }
-                          }}
-                          className={`flex flex-col items-center justify-center min-w-[74px] px-3 py-2 rounded-2xl border transition-all duration-200 shrink-0 active:scale-95 ${
-                            active
-                              ? 'border-[#3A0353] dark:border-[#FCD34D] bg-[#3A0353]/10 dark:bg-[#FCD34D]/15 text-[#3A0353] dark:text-[#FCD34D] shadow-sm'
-                              : 'border-transparent dd-surface-alt opacity-75 hover:opacity-100'
-                          }`}
-                        >
-                          <span className="text-base leading-none mb-1">{cat.icon}</span>
-                          <span className="text-[10px] font-extrabold whitespace-nowrap">{cat.label}</span>
-                          <span className={`mt-1 h-0.5 w-6 rounded-full ${active ? 'bg-[#3A0353] dark:bg-[#FCD34D]' : 'bg-transparent'}`} />
-                        </button>
-                      );
-                    })}
+                  {/* Clean monoline category browse strip (Airbnb spacing, zero scrollbar) */}
+                  <div className="pt-2 pb-1 border-b border-[#1A0426]/[0.08] dark:border-white/10">
+                    <div className="flex items-center gap-6 overflow-x-auto no-scrollbar px-1">
+                      {[
+                        { label: 'All Homes', type: 'All Types', amenity: null, iconKey: 'all' },
+                        { label: 'Bedsitter', type: 'Bedsitter', amenity: null, iconKey: 'bed' },
+                        { label: 'Rooms', type: 'Room', amenity: null, iconKey: 'door' },
+                        { label: 'Houses', type: 'House', amenity: null, iconKey: 'house' },
+                        { label: 'Apartments', type: 'Apartment', amenity: null, iconKey: 'apt' },
+                        { label: 'Student', type: 'Student Dorm', amenity: null, iconKey: 'cap' },
+                        { label: 'Fenced', type: 'All Types', amenity: 'Wall Fence', iconKey: 'fence' },
+                        { label: 'Kitchen', type: 'All Types', amenity: 'Kitchen', iconKey: 'kitchen' },
+                        { label: 'Roommates', type: 'ROOMMATES_MODAL', amenity: null, iconKey: 'users' },
+                      ].map((cat) => {
+                        const active = (cat.amenity ? selectedAmenity === cat.amenity : (selectedType === cat.type && !selectedAmenity));
+                        const renderCatIcon = (k) => {
+                          const common = { viewBox: '0 0 24 24', className: 'w-[22px] h-[22px]', fill: 'none', stroke: 'currentColor', strokeWidth: '1.6', strokeLinecap: 'round', strokeLinejoin: 'round' };
+                          if (k === 'all') return (<svg {...common}><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>);
+                          if (k === 'bed') return (<svg {...common}><path d="M3 17v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5" /><path d="M3 14h18" /><path d="M6 10V8a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2" /><path d="M3 17v2M21 17v2" /></svg>);
+                          if (k === 'door') return (<svg {...common}><path d="M6 20V5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v15" /><path d="M4 20h16" /><circle cx="14.5" cy="12.5" r="0.8" fill="currentColor" /></svg>);
+                          if (k === 'house') return (<svg {...common}><path d="M3 11.5L12 4l9 7.5" /><path d="M5.5 10v9a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-9" /><path d="M10 20v-5h4v5" /></svg>);
+                          if (k === 'apt') return (<svg {...common}><path d="M5 20V5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v15" /><path d="M3 20h18" /><path d="M9 8h2M13 8h2M9 12h2M13 12h2M10 20v-4h4v4" /></svg>);
+                          if (k === 'cap') return (<svg {...common}><path d="M2.5 9.5L12 5l9.5 4.5L12 14l-9.5-4.5z" /><path d="M6 11.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-4.5" /><path d="M21.5 9.5V15" /></svg>);
+                          if (k === 'fence') return (<svg {...common}><path d="M4 20V8l2-2 2 2v12" /><path d="M10 20V8l2-2 2 2v12" /><path d="M16 20V8l2-2 2 2v12" /><path d="M3 11h18M3 16h18" /></svg>);
+                          if (k === 'kitchen') return (<svg {...common}><path d="M4 11h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6v-3z" /><path d="M8 7v1.5M12 6v2.5M16 7v1.5" /><path d="M2 11h2M20 11h2" /></svg>);
+                          return (<svg {...common}><circle cx="9" cy="8.5" r="3" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0" /><circle cx="17" cy="9.5" r="2.3" /><path d="M15.5 14.5a4.5 4.5 0 0 1 5 4.5" /></svg>);
+                        };
+                        return (
+                          <button
+                            key={cat.label}
+                            type="button"
+                            onClick={() => {
+                              if (cat.type === 'ROOMMATES_MODAL') {
+                                setShowRoommates(true);
+                                return;
+                              }
+                              if (cat.amenity) {
+                                setSelectedType('All Types');
+                                setSelectedAmenity(selectedAmenity === cat.amenity ? null : cat.amenity);
+                              } else {
+                                setSelectedAmenity(null);
+                                setSelectedType(cat.type);
+                              }
+                            }}
+                            className={`flex flex-col items-center gap-1.5 pb-2.5 px-1 shrink-0 transition-all duration-200 border-b-2 active:scale-95 ${
+                              active
+                                ? 'border-[#3A0353] dark:border-[#FCD34D] text-[#1A0426] dark:text-[#FCD34D]'
+                                : 'border-transparent text-[#1A0426]/60 dark:text-white/60 hover:text-[#1A0426] dark:hover:text-white'
+                            }`}
+                          >
+                            {renderCatIcon(cat.iconKey)}
+                            <span className="text-[11px] font-bold whitespace-nowrap tracking-tight">{cat.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   {/* Always-visible compact Monthly Rent Range + Collapsible More Filters dropdown */}
@@ -3212,34 +3275,7 @@
                       )}
                     </div>
                   )}
-                  <div className="pt-2 border-t border-black/5 dark:border-white/10 space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold opacity-70">Get alerted when matching homes go live</span>
-                      <button
-                        type="button"
-                        onClick={handleSaveCurrentSearch}
-                        className="px-3.5 py-1.5 rounded-full dd-plum-grad text-white text-[11px] font-bold flex items-center gap-1.5 shrink-0 active:scale-95 dd-spring"
-                      >
-                        <Icon name="bell" className="w-3.5 h-3.5" />
-                        <span>Save Search</span>
-                      </button>
-                    </div>
-                    {savedSearches.length > 0 && (
-                      <div className="flex flex-wrap gap-2">
-                        {savedSearches.map((ss) => (
-                          <div key={ss.id} className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full dd-surface-alt text-[10px] font-bold border border-[#804A8A]/15">
-                            <button type="button" onClick={() => handleApplySavedSearch(ss)} className="hover:underline">
-                              {ss.label}
-                              <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-[#10B981]/20 text-[#10B981]">{countSavedSearchMatches(ss)}</span>
-                            </button>
-                            <button type="button" onClick={() => handleRemoveSavedSearch(ss.id)} aria-label="Remove saved search" className="w-4 h-4 rounded-full hover:bg-black/15 dark:hover:bg-white/15 flex items-center justify-center">
-                              ×
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+
                 </div>
               )}
 
@@ -3487,6 +3523,7 @@
                       <img
                         src="./dingo-mascot.png"
                         alt="Dingo"
+                        onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = './icon-192.png'; }}
                         className="w-20 h-20 rounded-3xl object-contain bg-white border border-black/10 shadow-md mx-auto p-1"
                       />
                       <h3 className="font-display text-xl font-bold">
@@ -4160,7 +4197,10 @@
                   </>
                 ) : (
                   <button onClick={onBookViewing} className="flex-1 py-3 rounded-full dd-plum-grad text-white text-xs font-bold active:scale-95 dd-spring">
-                    {viewingFeeAmt > 0 ? `Request Viewing (${formatMWK(viewingFeeAmt)} in person)` : 'Request Free Viewing'}
+                    <span className="inline-flex items-center justify-center gap-2">
+                      <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9h14l-3.5-3.5" /><path d="M20 15H6l3.5 3.5" /></svg>
+                      <span>{viewingFeeAmt > 0 ? `Ding Landlord · ${formatMWK(viewingFeeAmt)}` : 'Ding Landlord'}</span>
+                    </span>
                   </button>
                 )}
               </div>
@@ -5050,7 +5090,7 @@
               My Properties ({myProperties.length})
             </button>
             <button onClick={() => setDashTab('bookings')} className={`px-4 py-2 rounded-full text-xs font-bold active:scale-95 dd-spring ${activeSection === 'bookings' ? 'dd-plum-grad text-white' : 'dd-surface'}`}>
-              My Bookings ({bookings.length})
+              Dings &amp; Handshakes ({bookings.length})
             </button>
           </div>
 
@@ -5432,7 +5472,7 @@
           </div>
 
           <div className="space-y-2">
-            <h2 className="font-display text-lg font-bold px-1">My Bookings &amp; 3D Passes</h2>
+            <h2 className="font-display text-lg font-bold px-1">My Dings &amp; Handshakes</h2>
             <BookingsList bookings={bookings} onOpenPass={onOpenPass} onReviewBooking={onReviewBooking} onCancelBooking={onCancelBooking} onDeleteBooking={onDeleteBooking} />
           </div>
 
@@ -6315,6 +6355,7 @@
                 <img
                   src="./dingo-mascot.png"
                   alt="Dingo — DingDong Malawi"
+                  onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = './icon-192.png'; }}
                   className="w-24 h-24 rounded-3xl object-contain bg-white border-2 border-[#FCD34D]/75 shadow-xl mb-2 p-1"
                 />
                 <h2 className="font-display text-2xl font-extrabold tracking-tight">Create an Account</h2>
@@ -6344,6 +6385,7 @@
                     <img
                       src="./dingo-mascot.png"
                       alt="Dingo"
+                      onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = './icon-192.png'; }}
                       className="w-8 h-8 rounded-xl object-contain bg-white border border-black/10 shadow-sm shrink-0"
                     />
                   )}
@@ -8172,7 +8214,7 @@
                   onClick={() => onSuccess(confirmedPayload)}
                   className={`w-full py-3 rounded-full font-extrabold active:scale-95 dd-spring ${darkMode ? 'dd-amber-grad text-[#1A0426]' : 'dd-plum-grad text-white'}`}
                 >
-                  View in My Bookings
+                  View in Dings &amp; Handshakes
                 </button>
               </div>
             </div>
@@ -8189,7 +8231,7 @@
                   {isViewing ? 'Direct Inquiry' : 'Move Inquiry'}
                 </span>
                 <h3 className="font-display text-xl font-extrabold mt-1">
-                  {isViewing ? 'Contact Landlord' : 'Contact Mover'}
+                  {isViewing ? 'Ding Landlord' : 'Ding Mover'}
                 </h3>
                 <p className="text-[11px] opacity-90 truncate max-w-[230px]">
                   {isViewing ? target.item.title : target.item.company_name}
@@ -8272,7 +8314,12 @@
                 disabled={busy}
                 className={`w-full py-3.5 rounded-full font-extrabold active:scale-95 dd-spring shadow-lg ${darkMode ? 'dd-amber-grad text-[#1A0426]' : 'dd-plum-grad text-white'}`}
               >
-                {busy ? 'Sending...' : (isViewing ? 'Send Request to Landlord' : 'Send Request to Mover')}
+                {busy ? 'Sending Ding...' : (
+                  <span className="inline-flex items-center justify-center gap-2">
+                    <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9h14l-3.5-3.5" /><path d="M20 15H6l3.5 3.5" /></svg>
+                    <span>{isViewing ? 'Send a Ding' : 'Ding Mover'}</span>
+                  </span>
+                )}
               </button>
             </div>
           </form>
