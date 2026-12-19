@@ -6072,17 +6072,35 @@
 
     function AuthModal({ mode, setMode, darkMode, onOpenLegal, onClose, onSuccess, pushNotif }) {
       const [captchaToken, setCaptchaToken] = useState('');
+      const [captchaState, setCaptchaState] = useState('loading'); // loading | ready | expired | error
+      const [authError, setAuthError] = useState('');
+      const [authInfo, setAuthInfo] = useState('');
       const [agreedTerms, setAgreedTerms] = useState(false);
       const turnstileRef = useRef(null);
       const turnstileWidgetId = useRef(null);
 
       const resetTurnstile = () => {
         setCaptchaToken('');
+        setCaptchaState('loading');
         try {
           if (window.turnstile && turnstileWidgetId.current !== null) {
             window.turnstile.reset(turnstileWidgetId.current);
           }
-        } catch {}
+        } catch {
+          setCaptchaState('error');
+        }
+      };
+
+      const showAuthErr = (title, msg) => {
+        setAuthInfo('');
+        setAuthError(msg ? `${title}: ${msg}` : title);
+        pushNotif(title, msg || '', 'error');
+      };
+
+      const showAuthOk = (title, msg) => {
+        setAuthError('');
+        setAuthInfo(msg ? `${title}: ${msg}` : title);
+        pushNotif(title, msg || '', 'success', true);
       };
 
       useEffect(() => {
@@ -6104,9 +6122,24 @@
               sitekey: TURNSTILE_SITE_KEY,
               theme: darkMode ? 'dark' : 'light',
               size: 'flexible',
-              callback: (token) => setCaptchaToken(token || ''),
-              'expired-callback': () => setCaptchaToken(''),
-              'error-callback': () => setCaptchaToken('')
+              retry: 'never',
+              'refresh-expired': 'manual',
+              callback: (token) => {
+                setCaptchaToken(token || '');
+                setCaptchaState(token ? 'ready' : 'error');
+              },
+              'expired-callback': () => {
+                setCaptchaToken('');
+                setCaptchaState('expired');
+              },
+              'error-callback': () => {
+                setCaptchaToken('');
+                setCaptchaState('error');
+              },
+              'timeout-callback': () => {
+                setCaptchaToken('');
+                setCaptchaState('error');
+              }
             });
           } catch {}
         };
@@ -6163,20 +6196,21 @@
           return;
         }
         if (!email.trim() || !email.includes('@')) {
-          pushNotif('Enter a valid email', 'Type the email linked to your DingDong account.', 'info');
+          showAuthErr('Enter a valid email', 'Type the email linked to your DingDong account.');
           return;
         }
+        setAuthError('');
+        setAuthInfo('');
         setBusy(true);
         const { error } = await sb.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: window.location.origin + window.location.pathname,
           captchaToken: captchaToken || undefined
         });
-        resetTurnstile();
         setBusy(false);
-        if (error) pushNotif('Reset failed', error.message, 'error');
+        if (error) showAuthErr('Reset failed', error.message);
         else {
           setForgotSent(true);
-          pushNotif('Reset link sent', 'Check your email inbox (and Spam) to set a new password.', 'success', true);
+          showAuthOk('Reset link sent', 'Check your email inbox (and Spam) to set a new password.');
         }
       };
 
@@ -6246,7 +6280,7 @@
           });
           if (error) throw error;
         } catch (err) {
-          pushNotif('Google sign-in unavailable', err.message || 'Enable Google provider in Supabase.', 'error');
+          showAuthErr('Google sign-in unavailable', err.message || 'Enable Google provider in Supabase.');
           setBusy(false);
         }
       };
@@ -6259,45 +6293,53 @@
         }
         if (mode === 'register') {
           if (pwScore < 3 || password.length < 8) {
-            pushNotif('Use a stronger password', 'Include 8+ characters with uppercase, numbers, or symbols.', 'error');
+            showAuthErr('Use a stronger password', 'Include 8+ characters with uppercase, numbers, or symbols.');
             return;
           }
           if (password !== confirmPassword) {
-            pushNotif('Passwords do not match', 'Please make sure both password fields match.', 'error');
+            showAuthErr('Passwords do not match', 'Please make sure both password fields match.');
             return;
           }
           if (phoneDigits.length !== 9) {
-            pushNotif('Invalid Malawi number', 'Enter 9 digits after +265 (e.g. 999123456).', 'error');
+            showAuthErr('Invalid Malawi number', 'Enter 9 digits after +265 (e.g. 999123456).');
             return;
           }
           if (accountType === 'landlord' && !primaryArea.trim()) {
-            pushNotif('Add primary area', 'Enter the main neighborhood where your property is located (e.g. Area 47, Matawale).', 'info');
+            showAuthErr('Add primary area', 'Enter the main neighborhood where your property is located (e.g. Area 47, Matawale).');
             return;
           }
           if (accountType === 'mover' && (!operatingRoutes.trim() || !numberPlate.trim())) {
-            pushNotif('Add mover details', 'Enter your operating routes and vehicle number plate (kept private for Admin review).', 'info');
+            showAuthErr('Add mover details', 'Enter your operating routes and vehicle number plate (kept private for Admin review).');
             return;
           }
           if (!agreedTerms) {
-            pushNotif('Accept Terms to continue', 'Tick the box confirming you agree to the Terms of Service and Privacy Policy.', 'info');
+            showAuthErr('Accept Terms to continue', 'Tick the box confirming you agree to the Terms of Service and Privacy Policy.');
             return;
           }
+        }
+        setAuthError('');
+        setAuthInfo('');
+        if (window.turnstile && TURNSTILE_SITE_KEY && !captchaToken) {
+          showAuthErr(
+            captchaState === 'error' ? 'Security check blocked' : captchaState === 'expired' ? 'Security check expired' : 'Security check still loading',
+            captchaState === 'error' || captchaState === 'expired'
+              ? 'Tap Retry check below, or use Continue with Google.'
+              : 'Wait for the green tick before submitting — or use Continue with Google.'
+          );
+          return;
         }
         setBusy(true);
         try {
           if (mode === 'login') {
-            if (window.turnstile && TURNSTILE_SITE_KEY && !captchaToken) {
-              setBusy(false);
-              pushNotif('Security check running', 'Wait a moment for the Cloudflare check to show a green tick, then tap Sign in again.', 'info');
-              return;
-            }
             const { error } = await sb.auth.signInWithPassword({
               email: email.trim(),
               password,
               options: { captchaToken: captchaToken || undefined }
             });
             if (error) {
-              if (/captcha|turnstile|token/i.test(error.message || '')) resetTurnstile();
+              if (/invalid login credentials/i.test(error.message || '')) {
+                throw new Error('Wrong email or password. If you signed up with Google, tap "Continue with Google" or use "Forgot password?".');
+              }
               throw error;
             }
             onSuccess(false);
@@ -6344,7 +6386,7 @@
             } else onSuccess(true);
           }
         } catch (err) {
-          pushNotif('Sign in failed', err.message || 'Check your details.', 'error');
+          showAuthErr('Sign in failed', err.message || 'Check your details.');
         } finally {
           setBusy(false);
         }
@@ -6743,8 +6785,34 @@
                 </label>
               )}
 
-              <div className="pt-1 flex justify-center min-h-[65px] overflow-hidden">
-                <div ref={turnstileRef} className="w-full" />
+              <div className="pt-1 space-y-2">
+                <div className="flex justify-center min-h-[65px] overflow-hidden">
+                  <div ref={turnstileRef} className="w-full" />
+                </div>
+                {(captchaState === 'error' || captchaState === 'expired') && (
+                  <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-[11px]">
+                    <span className="font-semibold text-amber-700 dark:text-amber-300">
+                      {captchaState === 'expired' ? 'Security check expired.' : 'Security check could not finish.'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => { setAuthError(''); resetTurnstile(); }}
+                      className="px-2.5 py-1 rounded-full bg-amber-500 text-white text-[10px] font-extrabold shrink-0"
+                    >
+                      Retry check
+                    </button>
+                  </div>
+                )}
+                {authError && (
+                  <div role="alert" className="px-3.5 py-2.5 rounded-2xl bg-red-500/15 border border-red-500/35 text-red-700 dark:text-red-300 text-xs font-semibold leading-snug">
+                    {authError}
+                  </div>
+                )}
+                {authInfo && (
+                  <div role="status" className="px-3.5 py-2.5 rounded-2xl bg-[#10B981]/15 border border-[#10B981]/35 text-[#047857] dark:text-[#6EE7B7] text-xs font-semibold leading-snug">
+                    {authInfo}
+                  </div>
+                )}
               </div>
 
               {mode === 'forgot' ? (
