@@ -1,8 +1,10 @@
-const CACHE_NAME = 'dingdong-mw-v40.18';
+const CACHE_NAME = 'dingdong-mw-v40.20';
 const CDN_CACHE = 'dingdong-cdn-v1';
 const APP_SHELL = [
   './',
   './index.html',
+  './app.js',
+  './welcome-poster.jpg',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
