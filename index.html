@@ -381,6 +381,14 @@
       animation: ddBannerShimmer 8s ease infinite;
     }
 
+  
+    @keyframes ddShake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+    .dd-shake { animation: ddShake 0.42s ease-in-out; }
+
   </style>
 </head>
 <body class="min-h-screen">
@@ -774,37 +782,14 @@
       if (!open) return null;
       const dismiss = () => { try { localStorage.setItem(storageKey, '1'); } catch {} onClose(); };
       return (
-        <>
-          <div
-            onClick={dismiss}
-            className="fixed inset-0 z-[65] bg-[#0D0417]/55 backdrop-blur-[2px]"
-            aria-hidden="true"
-          />
-          <div className="relative z-[66] mt-2 mb-1">
-            <div className="w-4 h-4 bg-white dark:bg-[#231036] border-l border-t border-[#F59E51]/60 rotate-45 ml-auto mr-6 -mb-2.5 relative z-10 shadow-sm" />
-            <div className="relative rounded-2xl bg-white dark:bg-[#231036] text-[#1A0426] dark:text-white p-4 shadow-[0_18px_45px_rgba(26,4,38,0.35)] border-2 border-[#F59E51]/70 text-[12px] leading-snug space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 font-extrabold text-[#3A0353] dark:text-[#FCD34D]">
-                  <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#F59E51]/20 text-[#B45309] dark:text-[#FCD34D] text-[12px]">!</span>
-                  <span>Use code <span className="font-mono px-1.5 py-0.5 rounded bg-[#F59E51]/20 text-[#B45309] dark:text-[#FCD34D]">{code}</span></span>
-                </div>
-                <button type="button" onClick={dismiss} aria-label="Close tip" className="w-6 h-6 rounded-full bg-black/5 dark:bg-white/15 flex items-center justify-center text-[11px] font-bold">✕</button>
-              </div>
-              <ol className="list-decimal pl-4 space-y-1.5 text-[#3B264F] dark:text-purple-100/90 text-[11.5px]">
-                <li>Write <strong>{code}</strong> clearly on paper (or show it on a second screen).</li>
-                <li>Stand inside <strong>{targetLabel}</strong> so the code is visible in the photo.</li>
-                <li>Take a bright, steady photo — dark, blurry, or recycled snaps are flagged.</li>
-              </ol>
-              <button
-                type="button"
-                onClick={dismiss}
-                className="w-full py-2 rounded-full bg-[#3A0353] dark:bg-[#F59E51] text-white dark:text-[#1A0426] text-[12px] font-extrabold active:scale-95 dd-spring shadow-sm"
-              >
-                Got it
-              </button>
-            </div>
+        <div className="my-2 rounded-2xl bg-[#FFF9EE] dark:bg-[#231036] text-[#1A0426] dark:text-white p-3.5 border border-[#F59E51]/60 text-[11.5px] leading-snug space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-extrabold text-[#3A0353] dark:text-[#FCD34D]">Code: <span className="font-mono">{code}</span></span>
+            <button type="button" onClick={dismiss} aria-label="Close tip" className="w-6 h-6 rounded-full bg-black/5 dark:bg-white/15 flex items-center justify-center text-[11px] font-bold">✕</button>
           </div>
-        </>
+          <p className="opacity-85">Write <strong>{code}</strong> clearly on paper, stand inside <strong>{targetLabel}</strong>, and snap a bright, steady live photo.</p>
+          <button type="button" onClick={dismiss} className="px-4 py-1.5 rounded-full bg-[#3A0353] dark:bg-[#F59E51] text-white dark:text-[#1A0426] text-[11px] font-extrabold">Got it</button>
+        </div>
       );
     }
 
@@ -820,6 +805,23 @@
 
 
     // ===== v40.16 HELPERS: Flags, Capped Audit Trail, Broadcast, Receipts =====
+    
+    // Regional phone validator: MW +265, ZM +260, MZ +258, TZ +255 (strict digits, max 10)
+    const REGIONAL_CODES = [
+      { code: '+265', label: 'Malawi (+265)' },
+      { code: '+260', label: 'Zambia (+260)' },
+      { code: '+258', label: 'Mozambique (+258)' },
+      { code: '+255', label: 'Tanzania (+255)' },
+    ];
+    function sanitizePhone10(val) {
+      return String(val || '').replace(/\D/g, '').slice(0, 10);
+    }
+    function isValidRegionalPhone(val) {
+      const s = String(val || '').trim();
+      const digits = s.replace(/\D/g, '');
+      return /^(265|260|258|255)/.test(digits) && digits.length >= 10 && digits.length <= 13;
+    }
+
     const DD_DEFAULT_FLAGS = {
       moveInVault: true,
       caretakerPin: true,
@@ -1159,8 +1161,8 @@
 
         // Title & location
         ctx.fillStyle = '#FFFFFF';
-        ctx.font = 'bold 54px sans-serif';
-        ctx.fillText((prop.title || 'Verified Listing').slice(0, 28), 70, 1265);
+        ctx.font = 'bold 42px sans-serif';
+        ctx.fillText((prop.title || 'Verified Listing').slice(0, 38), 70, 1265);
         ctx.fillStyle = '#E9D5FF';
         ctx.font = '38px sans-serif';
         ctx.fillText(`${prop.area || ''}, ${prop.city || ''}`, 70, 1325);
@@ -2185,7 +2187,7 @@
                   type="button"
                   onClick={() => setIslandTab('notifications')}
                   className={`flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-full text-[11px] font-bold dd-spring ${
-                    islandTab === 'notifications' ? 'dd-amber-grad text-[#1A0426] shadow-sm' : 'text-purple-200/75 hover:text-white'
+                    islandTab === 'notifications' ? 'dd-amber-grad text-[#1A0426] shadow-sm' : 'text-[#2E1065] dark:text-purple-200/85 hover:opacity-100'
                   }`}
                 >
                   <span className={`relative w-3.5 h-3.5 rounded-full flex items-center justify-center shrink-0 ${
@@ -5174,7 +5176,7 @@
             const audits = readAuditEntries();
             return (
               <div className="fixed inset-0 z-[72] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#0D0417]/65 backdrop-blur-sm" onClick={() => setShowAdminMonitor(false)}>
-                <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto dd-surface rounded-t-[28px] sm:rounded-[28px] p-5 space-y-4 shadow-2xl border border-[#804A8A]/20 dd-sheet" onClick={(e) => e.stopPropagation()}>
+                <div className="w-full h-full sm:h-auto sm:max-w-2xl sm:max-h-[92vh] overflow-y-auto dd-surface sm:rounded-[28px] p-5 space-y-4 shadow-2xl border border-[#804A8A]/20 dd-sheet" onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <div className="text-[10px] font-extrabold uppercase tracking-widest text-[#F59E51]">Zero-Cost Command Center</div>
@@ -5191,10 +5193,10 @@
                   {adminTab === 'overview' && (
                     <div className="space-y-3">
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                        <div className="dd-surface-alt rounded-2xl p-3"><div className="text-lg font-extrabold">{liveProperties.length}</div><div className="text-[10px] opacity-70">Live Homes</div></div>
-                        <div className="dd-surface-alt rounded-2xl p-3"><div className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400">{vacantCnt}</div><div className="text-[10px] opacity-70">Vacant</div></div>
-                        <div className="dd-surface-alt rounded-2xl p-3"><div className="text-lg font-extrabold text-[#B45309] dark:text-[#FCD34D]">{occCnt}</div><div className="text-[10px] opacity-70">Occupied/Paused</div></div>
-                        <div className="dd-surface-alt rounded-2xl p-3"><div className="text-lg font-extrabold text-rose-500">{recentSigs.length}</div><div className="text-[10px] opacity-70">Flags (24h)</div></div>
+                        <button type="button" onClick={() => setAdminTab('analytics')} className="dd-surface-alt rounded-2xl p-3 hover:ring-2 hover:ring-[#6D28D9] transition"><div className="text-lg font-extrabold">{liveProperties.length}</div><div className="text-[10px] opacity-70">Live Homes →</div></button>
+                        <button type="button" onClick={() => setAdminTab('analytics')} className="dd-surface-alt rounded-2xl p-3 hover:ring-2 hover:ring-emerald-500 transition"><div className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400">{vacantCnt}</div><div className="text-[10px] opacity-70">Vacant →</div></button>
+                        <button type="button" onClick={() => setAdminTab('ops')} className="dd-surface-alt rounded-2xl p-3 hover:ring-2 hover:ring-amber-500 transition"><div className="text-lg font-extrabold text-[#B45309] dark:text-[#FCD34D]">{occCnt}</div><div className="text-[10px] opacity-70">Occupied →</div></button>
+                        <button type="button" onClick={() => setAdminTab('trust')} className="dd-surface-alt rounded-2xl p-3 hover:ring-2 hover:ring-rose-500 transition"><div className="text-lg font-extrabold text-rose-500">{recentSigs.length}</div><div className="text-[10px] opacity-70">Flags (24h) →</div></button>
                       </div>
                       <div className={`rounded-2xl px-3.5 py-2.5 text-[11px] font-bold flex items-center justify-between ${slaColor}`}>
                         <span>Moderation Speed SLA ({pendingAgeHours.length} pending)</span>
@@ -5919,7 +5921,6 @@
                   <div onClick={(e) => e.stopPropagation()} className="absolute top-12 right-12 z-40 w-52 rounded-2xl dd-surface shadow-2xl border border-[#804A8A]/20 p-1.5 space-y-1 text-left">
                     <button type="button" onClick={() => { setShowShareMenu(false); handleShare(); }} className="w-full text-left px-3 py-2 rounded-xl text-[11px] font-bold hover:bg-[#804A8A]/10">Copy / Share Link</button>
                     <button type="button" onClick={async () => { setShowShareMenu(false); const p = await downloadWhatsAppPromoCard(prop); if (p) pushNotif('Status Card Ready!', `Saved 9:16 card with promo code ${p}.`, 'success'); }} className="w-full text-left px-3 py-2 rounded-xl text-[11px] font-bold text-[#3A0353] dark:text-[#FCD34D] hover:bg-[#F59E51]/15">WhatsApp Status Card (9:16)</button>
-                    <a href="./dingdong-qr-classic.png" download="dingdong-qr-classic.png" onClick={() => setShowShareMenu(false)} className="block w-full text-left px-3 py-2 rounded-xl text-[11px] font-bold hover:bg-[#804A8A]/10">Download App QR Code</a>
                   </div>
                 )}
                 <button onClick={onToggleSave} className={`w-9 h-9 rounded-full flex items-center justify-center shadow ${isSaved ? 'bg-[#F59E51] text-[#1A0426]' : 'bg-white/90 text-[#1A0426]'}`} aria-label="Save">
@@ -7504,7 +7505,7 @@
               </div>
               <div>
                 <label className="block text-[10px] font-bold opacity-65 uppercase mb-1">WhatsApp Phone</label>
-                <input required placeholder="+265999..." value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl dd-input" />
+                <input required type="tel" inputMode="numeric" maxLength={10} placeholder="0999123456 (digits only)" value={phone} onChange={(e) => setPhone(sanitizePhone10(e.target.value))} className="w-full px-3.5 py-2.5 rounded-xl dd-input" />
               </div>
             </div>
             <div>
@@ -7705,19 +7706,22 @@
 
           <div className="dd-surface rounded-[26px] p-5 space-y-3">
             <div>
-              <div className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">Closure • Upgraded</div>
-              <h3 className="font-display text-lg font-bold">Proof-of-Delivery Signature Pad</h3>
+              <div className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">Closure • Receipt + Signature</div>
+              <h3 className="font-display text-lg font-bold">Proof-of-Delivery Receipt</h3>
             </div>
-            <p className="text-[11px] opacity-75">Better than standard delivery apps: recipient checks item condition, signs with finger, and downloads a timestamped proof receipt.</p>
             <div className="grid grid-cols-2 gap-2">
-              <input id="pod-name" placeholder="Recipient name" className="dd-input rounded-xl px-3 py-2 text-xs" />
+              <input id="pod-name" placeholder="Recipient full name" className="dd-input rounded-xl px-3 py-2 text-xs" />
+              <input id="pod-phone" type="tel" inputMode="numeric" maxLength={10} placeholder="Phone (10 digits)" onChange={(e) => { e.target.value = sanitizePhone10(e.target.value); }} className="dd-input rounded-xl px-3 py-2 text-xs" />
               <input id="pod-code" placeholder="Job Ref (e.g. MV-204)" className="dd-input rounded-xl px-3 py-2 text-xs" />
+              <input id="pod-amt" type="number" placeholder="Amount Paid (MWK)" className="dd-input rounded-xl px-3 py-2 text-xs" />
             </div>
-            <div className="flex flex-wrap gap-2 text-[10.5px] font-bold">
+            <input id="pod-items" placeholder="Route & items (e.g. Area 47 → Matawale, Bed + Fridge)" className="dd-input w-full rounded-xl px-3 py-2 text-xs" />
+            <div className="flex flex-wrap gap-3 text-[10.5px] font-bold">
               <label className="flex items-center gap-1"><input id="pod-c1" type="checkbox" defaultChecked /> No dents / damage</label>
               <label className="flex items-center gap-1"><input id="pod-c2" type="checkbox" defaultChecked /> All boxes counted</label>
             </div>
-            <canvas id="pod-canvas" width="420" height="140" className="w-full h-32 rounded-2xl bg-white border-2 border-dashed border-[#804A8A]/40 touch-none"
+            <div className="text-[10px] font-bold opacity-70">Recipient Signature Below:</div>
+            <canvas id="pod-canvas" width="420" height="130" className="w-full h-32 rounded-2xl bg-white border-2 border-dashed border-[#804A8A]/40 touch-none"
               onPointerDown={(e) => {
                 const c = e.currentTarget; const ctx = c.getContext('2d'); const r = c.getBoundingClientRect();
                 c._drawing = true; ctx.strokeStyle = '#2E1065'; ctx.lineWidth = 3; ctx.lineCap = 'round';
@@ -7733,17 +7737,46 @@
               <button type="button" onClick={() => { const c = document.getElementById('pod-canvas'); if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height); }} className="px-4 py-2 rounded-full dd-surface-alt text-xs font-bold">Clear</button>
               <button type="button" onClick={() => {
                 const sig = document.getElementById('pod-canvas');
-                const nm = document.getElementById('pod-name')?.value || 'Recipient';
-                const ref = document.getElementById('pod-code')?.value || `MV-${Math.floor(100 + Math.random() * 899)}`;
-                if (sig) {
-                  const a = document.createElement('a');
-                  a.download = `dingdong-pod-${ref}.png`;
-                  a.href = sig.toDataURL('image/png');
-                  a.click();
-                }
-                logAuditEntry('pod', `Signed Proof-of-Delivery ${ref} for ${nm}`);
-                pushNotif('Delivery Signed!', `Proof-of-Delivery saved for ${nm}.`, 'success', true);
-              }} className="flex-1 py-2 rounded-full bg-emerald-600 text-white text-xs font-extrabold">Save Signed Proof</button>
+                const nm = document.getElementById('pod-name')?.value?.trim() || 'Recipient';
+                const ph = document.getElementById('pod-phone')?.value?.trim() || '—';
+                const ref = document.getElementById('pod-code')?.value?.trim() || `MV-${Math.floor(100 + Math.random() * 899)}`;
+                const amt = Number(document.getElementById('pod-amt')?.value || 0);
+                const items = document.getElementById('pod-items')?.value?.trim() || 'Relocation move';
+                const c1 = document.getElementById('pod-c1')?.checked ? 'Yes' : 'No';
+                const c2 = document.getElementById('pod-c2')?.checked ? 'Yes' : 'No';
+                const rc = document.createElement('canvas'); rc.width = 760; rc.height = 1040;
+                const ctx = rc.getContext('2d');
+                ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, 760, 1040);
+                ctx.fillStyle = '#2E1065'; ctx.fillRect(0, 0, 760, 110);
+                ctx.fillStyle = '#FCD34D'; ctx.font = 'bold 24px sans-serif'; ctx.fillText('DINGDONG MALAWI', 44, 52);
+                ctx.fillStyle = '#FFFFFF'; ctx.font = 'bold 30px sans-serif'; ctx.fillText('Delivery Successful', 44, 90);
+                const rows = [
+                  ['Job Reference', ref],
+                  ['Completed Time', new Date().toLocaleString('en-GB')],
+                  ['Recipient', nm],
+                  ['Phone', ph],
+                  ['Route / Items', items.slice(0, 38)],
+                  ['No Damage / All Boxes', `${c1} / ${c2}`],
+                  ['Amount Paid', amt > 0 ? formatMWK(amt) : 'Agreed offline'],
+                ];
+                let y = 175;
+                rows.forEach(([k, v]) => {
+                  ctx.fillStyle = '#6B7280'; ctx.font = '18px sans-serif'; ctx.fillText(k, 48, y);
+                  ctx.fillStyle = '#111827'; ctx.font = 'bold 20px sans-serif'; ctx.fillText(String(v), 280, y);
+                  ctx.fillStyle = '#F3F4F6'; ctx.fillRect(48, y + 18, 664, 2);
+                  y += 64;
+                });
+                ctx.fillStyle = '#2E1065'; ctx.font = 'bold 18px sans-serif'; ctx.fillText('RECIPIENT SIGNATURE:', 48, 660);
+                ctx.strokeStyle = '#DDD6FE'; ctx.lineWidth = 3; ctx.strokeRect(48, 680, 664, 210);
+                if (sig) ctx.drawImage(sig, 58, 690, 644, 190);
+                ctx.fillStyle = '#059669'; ctx.font = 'bold 18px sans-serif'; ctx.fillText('✓ SIGNED RECEIPT • dingdongmw.online', 48, 940);
+                const a = document.createElement('a');
+                a.download = `dingdong-delivery-receipt-${ref}.png`;
+                a.href = rc.toDataURL('image/png');
+                a.click();
+                logAuditEntry('pod', `Signed receipt ${ref} (${nm})`);
+                pushNotif('Receipt Saved!', `Signed delivery receipt downloaded for ${nm}.`, 'success', true);
+              }} className="flex-1 py-2 rounded-full bg-emerald-600 text-white text-xs font-extrabold">Download Signed Receipt</button>
             </div>
           </div>
 
@@ -7755,7 +7788,6 @@
                 const msg = encodeURIComponent(`Hi! Your DingDong mover has departed and ETA is ~35 mins. Track updates via WhatsApp. dingdongmw.online`);
                 window.open(`https://wa.me/?text=${msg}`, '_blank', 'noopener,noreferrer');
               }} className="px-4 py-2 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold">Share Live ETA (WhatsApp)</button>
-              <button type="button" onClick={() => pushNotif('Load-Sizer Guide', '1–4 items = Pickup • 5–8 items = HiAce/Van • 9+ items = 3-Ton Canter', 'info', true)} className="px-4 py-2 rounded-full dd-surface-alt text-xs font-extrabold">Quick Truck Size Guide</button>
             </div>
           </div>
 
@@ -9195,7 +9227,7 @@
         }
         setAuthError('');
         setAuthInfo('');
-        if (window.turnstile && TURNSTILE_SITE_KEY && !captchaToken) {
+        if (TURNSTILE_SITE_KEY && !captchaToken) {
           showAuthErr(
             captchaState === 'error' ? 'Security check blocked' : captchaState === 'expired' ? 'Security check expired' : 'Security check still loading',
             captchaState === 'error' || captchaState === 'expired'
@@ -10577,13 +10609,7 @@
               <div className="text-xs font-extrabold">Account Email</div>
               <div className="text-[11px] dd-muted truncate">{authUser.email}</div>
             </div>
-            <button
-              type="button"
-              onClick={() => setOpen((v) => !v)}
-              className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold shrink-0 dd-spring ${open ? 'bg-black/10 dark:bg-white/15' : 'dd-plum-grad text-white'}`}
-            >
-              {open ? 'Cancel' : 'Change Email'}
-            </button>
+            <span className="px-3 py-1 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shrink-0">Verified</span>
           </div>
           {open && (
             <form onSubmit={handleChangeEmail} className="space-y-2.5 pt-1">
