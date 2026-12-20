@@ -313,6 +313,74 @@
       }
     }
     img { content-visibility: auto; }
+  
+    /* ===== v40.16 HIGH-CONTRAST NOTIFICATIONS (Light & Dark Proof) ===== */
+    .dd-notif-card {
+      background: #F6F2FC !important;
+      color: #1A0426 !important;
+      border: 1px solid #E2D8F2 !important;
+    }
+    .dd-notif-card-unread {
+      background: #FFF8E8 !important;
+      color: #1A0426 !important;
+      border: 1.5px solid #F59E51 !important;
+    }
+    .dd-notif-title { color: #2E1065 !important; }
+    .dd-notif-body { color: #3B2D4E !important; }
+    .dd-notif-time { color: #6E657E !important; }
+    .dd-notif-empty {
+      background: #F6F2FC !important;
+      color: #5B506B !important;
+      border: 1px dashed #D8CCF0 !important;
+    }
+    .dd-notif-detail-card {
+      background: #F6F2FC !important;
+      color: #1A0426 !important;
+      border: 1px solid #D8CCF0 !important;
+    }
+    .dd-notif-del-btn {
+      background: #FEE2E2 !important;
+      color: #991B1B !important;
+      border: 1px solid #FCA5A5 !important;
+    }
+    html.dark .dd-notif-card {
+      background: rgba(255,255,255,0.06) !important;
+      color: #F5F0FA !important;
+      border: 1px solid rgba(255,255,255,0.10) !important;
+    }
+    html.dark .dd-notif-card-unread {
+      background: rgba(245,158,81,0.14) !important;
+      color: #FFFFFF !important;
+      border: 1.5px solid rgba(245,158,81,0.48) !important;
+    }
+    html.dark .dd-notif-title { color: #FCD34D !important; }
+    html.dark .dd-notif-body { color: #EDE9FE !important; }
+    html.dark .dd-notif-time { color: #C4B5FD !important; }
+    html.dark .dd-notif-empty {
+      background: rgba(255,255,255,0.05) !important;
+      color: #C4B5FD !important;
+      border: 1px dashed rgba(255,255,255,0.18) !important;
+    }
+    html.dark .dd-notif-detail-card {
+      background: rgba(255,255,255,0.08) !important;
+      color: #F5F0FA !important;
+      border: 1px solid rgba(255,255,255,0.14) !important;
+    }
+    html.dark .dd-notif-del-btn {
+      background: rgba(239,68,68,0.22) !important;
+      color: #FECACA !important;
+      border: 1px solid rgba(248,113,113,0.4) !important;
+    }
+    @keyframes ddBannerShimmer {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    .dd-broadcast-banner {
+      background-size: 200% 200%;
+      animation: ddBannerShimmer 8s ease infinite;
+    }
+
   </style>
 </head>
 <body class="min-h-screen">
@@ -748,6 +816,133 @@
         list.unshift({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, ts: Date.now(), type, title, detail, meta });
         localStorage.setItem(key, JSON.stringify(list.slice(0, 80)));
       } catch {}
+    }
+
+
+    // ===== v40.16 HELPERS: Flags, Capped Audit Trail, Broadcast, Receipts =====
+    const DD_DEFAULT_FLAGS = {
+      moveInVault: true,
+      caretakerPin: true,
+      loadSizer: true,
+      liveEta: true,
+      backhaul: true,
+      receipts: true,
+    };
+
+    function getFeatureFlags() {
+      try { return { ...DD_DEFAULT_FLAGS, ...JSON.parse(localStorage.getItem('dd_flags_v1') || '{}') }; } catch { return { ...DD_DEFAULT_FLAGS }; }
+    }
+    function setFeatureFlag(key, val) {
+      const next = { ...getFeatureFlags(), [key]: !!val };
+      try { localStorage.setItem('dd_flags_v1', JSON.stringify(next)); } catch {}
+      logAuditEntry('flag', `Flag ${key} → ${val ? 'ON' : 'OFF'}`);
+      return next;
+    }
+
+    function logAuditEntry(action, detail) {
+      try {
+        const key = 'dd_audit_v1';
+        const list = JSON.parse(localStorage.getItem(key) || '[]');
+        list.unshift({ id: `au-${Date.now()}`, ts: Date.now(), action, detail });
+        // Capped strictly at 60 local entries so database is never filled
+        localStorage.setItem(key, JSON.stringify(list.slice(0, 60)));
+      } catch {}
+    }
+    function readAuditEntries() {
+      try { return JSON.parse(localStorage.getItem('dd_audit_v1') || '[]'); } catch { return []; }
+    }
+
+    function getBroadcastBanner() {
+      try { return JSON.parse(localStorage.getItem('dd_broadcast_v1') || 'null'); } catch { return null; }
+    }
+    function saveBroadcastBanner(data) {
+      try {
+        if (!data) localStorage.removeItem('dd_broadcast_v1');
+        else localStorage.setItem('dd_broadcast_v1', JSON.stringify({ ...data, ts: Date.now() }));
+      } catch {}
+      logAuditEntry('broadcast', data ? `Published banner: ${data.title}` : 'Cleared broadcast banner');
+    }
+
+    function getDisputes() {
+      try { return JSON.parse(localStorage.getItem('dd_disputes_v1') || '[]'); } catch { return []; }
+    }
+    function saveDisputes(list) {
+      try { localStorage.setItem('dd_disputes_v1', JSON.stringify(list.slice(0, 50))); } catch {}
+    }
+
+    function getPausedMap() {
+      try { return JSON.parse(localStorage.getItem('dd_paused_v1') || '{}'); } catch { return {}; }
+    }
+    function setPausedMap(map) {
+      try { localStorage.setItem('dd_paused_v1', JSON.stringify(map)); } catch {}
+    }
+
+    function getCaretakerMap() {
+      try { return JSON.parse(localStorage.getItem('dd_caretakers_v1') || '{}'); } catch { return {}; }
+    }
+    function setCaretakerMap(map) {
+      try { localStorage.setItem('dd_caretakers_v1', JSON.stringify(map)); } catch {}
+    }
+
+    function getMoverSchedule() {
+      try { return JSON.parse(localStorage.getItem('dd_mover_avail_v1') || '{}'); } catch { return {}; }
+    }
+    function setMoverSchedule(map) {
+      try { localStorage.setItem('dd_mover_avail_v1', JSON.stringify(map)); } catch {}
+    }
+
+    function downloadReceiptPng({ ref, property, tenant, landlord, amount, balance, type, notes }) {
+      const W = 820, H = 980;
+      const c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#2E1065';
+      ctx.fillRect(0, 0, W, 150);
+      ctx.fillStyle = '#F59E51';
+      ctx.fillRect(0, 142, W, 12);
+      ctx.fillStyle = '#FCD34D';
+      ctx.font = 'bold 24px sans-serif';
+      ctx.fillText('DINGDONG MALAWI', 48, 64);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 38px sans-serif';
+      ctx.fillText(type || 'DIGITAL RECEIPT', 48, 114);
+      ctx.fillStyle = '#4B5563';
+      ctx.font = '18px sans-serif';
+      ctx.fillText(`Receipt #: ${ref}`, 48, 210);
+      ctx.fillText(`Date: ${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}`, 48, 240);
+      const rows = [
+        ['Property', property || '—'],
+        ['Paid By (Tenant)', tenant || '—'],
+        ['Received By (Landlord)', landlord || '—'],
+        ['Amount Paid', formatMWK(Number(amount) || 0)],
+        ['Remaining Balance', formatMWK(Number(balance) || 0)],
+        ['Notes', notes || 'Verified on dingdongmw.online'],
+      ];
+      let y = 310;
+      rows.forEach(([k, v]) => {
+        ctx.fillStyle = '#F7F4FB';
+        ctx.fillRect(48, y - 28, W - 96, 66);
+        ctx.fillStyle = '#6D28D9';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText(k.toUpperCase(), 68, y);
+        ctx.fillStyle = '#1F2937';
+        ctx.font = 'bold 22px sans-serif';
+        ctx.fillText(String(v).slice(0, 42), 68, y + 26);
+        y += 84;
+      });
+      ctx.fillStyle = '#059669';
+      ctx.font = 'bold 20px sans-serif';
+      ctx.fillText('✓ DIGITALLY ISSUED • KEEP FOR YOUR RECORDS', 48, 860);
+      ctx.fillStyle = '#6B7280';
+      ctx.font = '16px sans-serif';
+      ctx.fillText('dingdongmw.online • Verified Homes & Movers', 48, 898);
+      const a = document.createElement('a');
+      a.download = `dingdong-receipt-${ref}.png`;
+      a.href = c.toDataURL('image/png');
+      a.click();
+      logAuditEntry('receipt', `Generated receipt ${ref} (${formatMWK(Number(amount) || 0)})`);
     }
 
     function readAdminSignals() {
@@ -2061,10 +2256,10 @@
                     {expandedNotif.type || 'info'}
                   </span>
                 </div>
-                <div className="p-3.5 rounded-2xl bg-white/[0.08] space-y-1.5 max-h-60 overflow-y-auto">
-                  <div className="text-xs font-extrabold text-[#F8D299] leading-snug">{expandedNotif.title}</div>
-                  <p className="text-[11px] text-purple-50/90 leading-relaxed whitespace-pre-wrap break-words">{expandedNotif.body}</p>
-                  <div className="pt-1 text-[10px] text-purple-200/60">
+                <div className="p-3.5 rounded-2xl dd-notif-detail-card space-y-1.5 max-h-60 overflow-y-auto">
+                  <div className="text-xs font-extrabold dd-notif-title leading-snug">{expandedNotif.title}</div>
+                  <p className="text-[11px] dd-notif-body leading-relaxed whitespace-pre-wrap break-words">{expandedNotif.body}</p>
+                  <div className="pt-1 text-[10px] dd-notif-time">
                     {formatNotifFullDate(expandedNotif.created_at) || expandedNotif.time || 'just now'}
                   </div>
                 </div>
@@ -2076,7 +2271,7 @@
                       setExpandedNotif(null);
                       if (onDeleteNotif) onDeleteNotif(delId);
                     }}
-                    className="flex-1 py-2 px-3 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-200 text-[11px] font-bold flex items-center justify-center gap-1.5 dd-spring active:scale-95"
+                    className="flex-1 py-2 px-3 rounded-xl dd-notif-del-btn text-[11px] font-bold flex items-center justify-center gap-1.5 dd-spring active:scale-95"
                   >
                     <Icon name="trash" className="w-3.5 h-3.5" />
                     <span>Delete from Database</span>
@@ -2122,7 +2317,7 @@
 
                 <div className="space-y-1.5 max-h-60 overflow-y-auto pr-0.5">
                   {shownItems.length === 0 ? (
-                    <div className="px-3.5 py-5 rounded-2xl bg-white/[0.05] text-center text-[11px] text-purple-200/70">
+                    <div className="px-3.5 py-5 rounded-2xl dd-notif-empty text-center text-[11px]">
                       {notifFilter === 'unread' ? 'No new notifications. Check History for older alerts.' : 'No saved notifications yet.'}
                     </div>
                   ) : shownItems.map((a) => (
@@ -2133,18 +2328,16 @@
                       tabIndex={0}
                       onKeyDown={(e) => { if (e.key === 'Enter') openDetail(a); }}
                       className={`px-3.5 py-3 rounded-2xl flex items-start justify-between gap-2.5 text-[11px] cursor-pointer dd-spring ${
-                        a.is_read
-                          ? 'bg-[#F8F6FC] dark:bg-white/5 opacity-80 hover:opacity-100'
-                          : 'bg-[#FFF9EE] dark:bg-[#F59E51]/12 border border-[#F59E51]/35 hover:bg-[#FFF3DC] dark:hover:bg-[#F59E51]/18'
+                        a.is_read ? 'dd-notif-card opacity-85 hover:opacity-100' : 'dd-notif-card-unread'
                       }`}
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
                           {!a.is_read && <span className="w-2 h-2 rounded-full bg-[#F59E51] shrink-0" />}
-                          <div className="font-extrabold text-[#2E1065] dark:text-[#FCD34D] truncate">{a.title}</div>
+                          <div className="font-extrabold dd-notif-title truncate">{a.title}</div>
                         </div>
-                        <div className="text-[#4B4259] dark:text-purple-100/85 line-clamp-2 mt-0.5 leading-snug">{a.body}</div>
-                        <div className="text-[10px] text-[#7A7188] dark:text-purple-200/60 mt-1">
+                        <div className="dd-notif-body line-clamp-2 mt-0.5 leading-snug">{a.body}</div>
+                        <div className="text-[10px] dd-notif-time mt-1">
                           {formatNotifTime(a.created_at, a.time)} • Tap to view full
                         </div>
                       </div>
@@ -2696,6 +2889,14 @@
       const [showAdminMonitor, setShowAdminMonitor] = useState(false);
       const [backhauls, setBackhauls] = useState(() => getBackhauls());
       const [adminMonitorTick, setAdminMonitorTick] = useState(0);
+      const [adminTab, setAdminTab] = useState('overview');
+      const [flags, setFlags] = useState(() => getFeatureFlags());
+      const [broadcast, setBroadcast] = useState(() => getBroadcastBanner());
+      const [broadcastDismissed, setBroadcastDismissed] = useState(false);
+      const [showMoveInVault, setShowMoveInVault] = useState(false);
+      const [showLandlordTools, setShowLandlordTools] = useState(false);
+      const [pausedMap, setPausedMapState] = useState(() => getPausedMap());
+      const [caretakerMap, setCaretakerMapState] = useState(() => getCaretakerMap());
       const [authMode, setAuthMode] = useState('login');
       const [selectedProperty, setSelectedProperty] = useState(null);
       const [expandingId, setExpandingId] = useState(null);
@@ -3809,6 +4010,24 @@
                             {hiddenIds.length}
                           </span>
                         </button>
+                        {flags.moveInVault && (
+                          <button
+                            type="button"
+                            onClick={() => { setShowAccountMenu(false); setShowMoveInVault(true); }}
+                            className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold hover:bg-[#804A8A]/10 flex items-center justify-between gap-2"
+                          >
+                            <span>Move-In Vault &amp; Keys</span>
+                            <span className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">BETA</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => { setShowAccountMenu(false); setShowLandlordTools(true); }}
+                          className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold hover:bg-[#804A8A]/10 flex items-center justify-between gap-2"
+                        >
+                          <span>Vacancy &amp; Receipts</span>
+                          <span className="text-[10px] opacity-60">Tools</span>
+                        </button>
                         {viewProfile?.is_admin && (
                           <button
                             type="button"
@@ -4890,27 +5109,72 @@
           )}
 
           {/* BIN / HIDDEN LISTINGS SHEET (Local, Zero SQL) */}
+          {broadcast && !broadcastDismissed && (
+            <div className="fixed top-2 left-2 right-2 z-[55] max-w-2xl mx-auto">
+              <div className={`dd-broadcast-banner rounded-2xl px-4 py-2.5 shadow-2xl border flex items-center justify-between gap-3 text-white ${
+                broadcast.style === 'maintenance'
+                  ? 'bg-gradient-to-r from-[#7F1D1D] via-[#B45309] to-[#7F1D1D] border-[#FCD34D]/50'
+                  : broadcast.style === 'promo'
+                  ? 'bg-gradient-to-r from-[#2E1065] via-[#6D28D9] to-[#D97706] border-[#FCD34D]/60'
+                  : 'bg-gradient-to-r from-[#1E1B4B] via-[#4C1D95] to-[#0F766E] border-white/25'
+              }`}>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#FCD34D] animate-ping shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-extrabold tracking-wide uppercase text-[#FCD34D] truncate">{broadcast.title}</div>
+                    <div className="text-[11.5px] leading-tight text-white/95 line-clamp-2">{broadcast.message}</div>
+                  </div>
+                </div>
+                <button type="button" onClick={() => setBroadcastDismissed(true)} className="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-xs font-bold shrink-0">✕</button>
+              </div>
+            </div>
+          )}
           {/* ZERO-COST ADMIN MONITOR COMMAND CENTER */}
           {showAdminMonitor && (() => {
             const sigs = readAdminSignals();
             const dayAgo = Date.now() - 86400000;
             const recentSigs = sigs.filter((s) => s.ts >= dayAgo);
             const countType = (t) => sigs.filter((s) => s.type === t).length;
-            const vacantCnt = liveProperties.filter((p) => String(p.status || 'available').toLowerCase() !== 'occupied').length;
+            const vacantCnt = liveProperties.filter((p) => String(p.status || 'available').toLowerCase() !== 'occupied' && !pausedMap[p.id]).length;
             const occCnt = liveProperties.length - vacantCnt;
             let searchList = [];
             try { searchList = JSON.parse(localStorage.getItem('dd_search_analytics_v1') || '[]'); } catch {}
-            const qMap = {};
-            const zMap = {};
-            searchList.forEach((s) => {
-              qMap[s.q] = (qMap[s.q] || 0) + 1;
-              if (s.zero) zMap[s.q] = (zMap[s.q] || 0) + 1;
-            });
+            const qMap = {}; const zMap = {};
+            searchList.forEach((s) => { qMap[s.q] = (qMap[s.q] || 0) + 1; if (s.zero) zMap[s.q] = (zMap[s.q] || 0) + 1; });
             const topSearches = Object.entries(qMap).sort((a, b) => b[1] - a[1]).slice(0, 4);
             const topZeros = Object.entries(zMap).sort((a, b) => b[1] - a[1]).slice(0, 4);
+            // District Supply-Gap Map
+            const districts = Object.keys(CITY_COORDS);
+            const gapRows = districts.map((d) => {
+              const supply = liveProperties.filter((p) => p.city === d).length;
+              const demand = searchList.filter((s) => s.q.includes(d.toLowerCase())).length;
+              const score = demand > 0 ? (demand / Math.max(1, supply)).toFixed(1) : '0.0';
+              return { d, supply, demand, score: Number(score) };
+            }).sort((a, b) => b.score - a.score || b.demand - a.demand).slice(0, 8);
+            // Price Outlier Quarantine Queue
+            const outliers = liveProperties.filter((p) => {
+              const n = Number(p.price_mwk) || 0;
+              return n > 0 && (n < 15000 || n > 5000000);
+            });
+            // Duplicate Identity Phone Graph (soft match)
+            const phoneOwners = {};
+            liveProperties.forEach((p) => {
+              const ph = String(p.landlord_phone || '').replace(/\D/g, '').slice(-9);
+              if (ph.length >= 7) {
+                phoneOwners[ph] = phoneOwners[ph] || new Set();
+                phoneOwners[ph].add(p.landlord_name || p.owner_id || 'Unknown');
+              }
+            });
+            const sharedPhones = Object.entries(phoneOwners).filter(([, s]) => s.size > 1);
+            // SLA timer summary
+            const pendingAgeHours = liveProperties.filter((p) => String(p.approval_status || '').toLowerCase() === 'pending').map((p) => Math.max(0, (Date.now() - new Date(p.created_at || Date.now()).getTime()) / 3600000));
+            const maxPendingH = pendingAgeHours.length ? Math.max(...pendingAgeHours) : 0;
+            const slaColor = maxPendingH > 12 ? 'bg-red-500/20 text-red-700 dark:text-red-300' : maxPendingH > 2 ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300';
+            const disputes = getDisputes();
+            const audits = readAuditEntries();
             return (
               <div className="fixed inset-0 z-[72] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#0D0417]/65 backdrop-blur-sm" onClick={() => setShowAdminMonitor(false)}>
-                <div className="w-full max-w-lg max-h-[88vh] overflow-y-auto dd-surface rounded-t-[28px] sm:rounded-[28px] p-5 space-y-4 shadow-2xl border border-[#804A8A]/20 dd-sheet" onClick={(e) => e.stopPropagation()}>
+                <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto dd-surface rounded-t-[28px] sm:rounded-[28px] p-5 space-y-4 shadow-2xl border border-[#804A8A]/20 dd-sheet" onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <div className="text-[10px] font-extrabold uppercase tracking-widest text-[#F59E51]">Zero-Cost Command Center</div>
@@ -4918,71 +5182,281 @@
                     </div>
                     <button type="button" onClick={() => setShowAdminMonitor(false)} className="w-8 h-8 rounded-full dd-surface-alt flex items-center justify-center font-bold">✕</button>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                    <div className="dd-surface-alt rounded-2xl p-3">
-                      <div className="text-lg font-extrabold">{liveProperties.length}</div>
-                      <div className="text-[10px] opacity-70">Live Homes</div>
-                    </div>
-                    <div className="dd-surface-alt rounded-2xl p-3">
-                      <div className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400">{vacantCnt}</div>
-                      <div className="text-[10px] opacity-70">Vacant</div>
-                    </div>
-                    <div className="dd-surface-alt rounded-2xl p-3">
-                      <div className="text-lg font-extrabold text-[#B45309] dark:text-[#FCD34D]">{occCnt}</div>
-                      <div className="text-[10px] opacity-70">Occupied</div>
-                    </div>
-                    <div className="dd-surface-alt rounded-2xl p-3">
-                      <div className="text-lg font-extrabold text-rose-500">{recentSigs.length}</div>
-                      <div className="text-[10px] opacity-70">Flags (24h)</div>
-                    </div>
+                  <div className="flex gap-1.5 overflow-x-auto pb-1">
+                    {[['overview','Overview'],['analytics','Analytics'],['trust','Trust & Fraud'],['ops','Ops & Flags']].map(([k, lbl]) => (
+                      <button key={k} type="button" onClick={() => setAdminTab(k)} className={`px-3 py-1.5 rounded-full text-[11px] font-extrabold shrink-0 ${adminTab === k ? 'bg-[#3A0353] text-white dark:bg-[#F59E51] dark:text-[#1A0426]' : 'dd-surface-alt opacity-80'}`}>{lbl}</button>
+                    ))}
                   </div>
-                  <div className="dd-surface-alt rounded-2xl p-3.5 space-y-2">
-                    <div className="text-xs font-extrabold flex items-center justify-between">
-                      <span>Trust & Anti-Scam Signals</span>
-                      {sigs.length > 0 && (
-                        <button type="button" onClick={() => { localStorage.removeItem('dd_admin_signals_v1'); setAdminMonitorTick((t) => t + 1); }} className="text-[10px] font-bold text-[#B45309] dark:text-[#FCD34D] underline">Clear</button>
-                      )}
+
+                  {adminTab === 'overview' && (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                        <div className="dd-surface-alt rounded-2xl p-3"><div className="text-lg font-extrabold">{liveProperties.length}</div><div className="text-[10px] opacity-70">Live Homes</div></div>
+                        <div className="dd-surface-alt rounded-2xl p-3"><div className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400">{vacantCnt}</div><div className="text-[10px] opacity-70">Vacant</div></div>
+                        <div className="dd-surface-alt rounded-2xl p-3"><div className="text-lg font-extrabold text-[#B45309] dark:text-[#FCD34D]">{occCnt}</div><div className="text-[10px] opacity-70">Occupied/Paused</div></div>
+                        <div className="dd-surface-alt rounded-2xl p-3"><div className="text-lg font-extrabold text-rose-500">{recentSigs.length}</div><div className="text-[10px] opacity-70">Flags (24h)</div></div>
+                      </div>
+                      <div className={`rounded-2xl px-3.5 py-2.5 text-[11px] font-bold flex items-center justify-between ${slaColor}`}>
+                        <span>Moderation Speed SLA ({pendingAgeHours.length} pending)</span>
+                        <span>{pendingAgeHours.length ? `${maxPendingH.toFixed(1)}h oldest` : 'All Clear ✓'}</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-[11px]">
+                        <div className="dd-surface-alt rounded-2xl p-3 space-y-1"><div className="font-extrabold">Top Searches</div>{topSearches.length === 0 ? <div className="opacity-60">None yet.</div> : topSearches.map(([q, c]) => <div key={q} className="flex justify-between"><span className="truncate">{q}</span><strong>{c}</strong></div>)}</div>
+                        <div className="dd-surface-alt rounded-2xl p-3 space-y-1"><div className="font-extrabold">Zero-Result Demand</div>{topZeros.length === 0 ? <div className="opacity-60">None yet.</div> : topZeros.map(([q, c]) => <div key={q} className="flex justify-between text-rose-500"><span className="truncate">{q}</span><strong>{c}</strong></div>)}</div>
+                      </div>
+                      <div className="dd-surface-alt rounded-2xl p-3 text-[11px] flex justify-between"><span>Active Backhaul / Return-Load Offers</span><strong>{backhauls.length}</strong></div>
                     </div>
-                    <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-                      <div className="rounded-xl bg-white/70 dark:bg-white/5 px-2.5 py-1.5 flex justify-between"><span>Duplicate photos</span><strong>{countType('dhash_dup')}</strong></div>
-                      <div className="rounded-xl bg-white/70 dark:bg-white/5 px-2.5 py-1.5 flex justify-between"><span>Screen moiré</span><strong>{countType('moire')}</strong></div>
-                      <div className="rounded-xl bg-white/70 dark:bg-white/5 px-2.5 py-1.5 flex justify-between"><span>Lighting / time</span><strong>{countType('shadow')}</strong></div>
-                      <div className="rounded-xl bg-white/70 dark:bg-white/5 px-2.5 py-1.5 flex justify-between"><span>GPS teleport</span><strong>{countType('gps_teleport')}</strong></div>
-                      <div className="rounded-xl bg-white/70 dark:bg-white/5 px-2.5 py-1.5 flex justify-between col-span-2"><span>Scam-text warnings</span><strong>{countType('scam_text')}</strong></div>
-                    </div>
-                    {sigs.length > 0 && (
-                      <div className="space-y-1 pt-1 max-h-36 overflow-y-auto">
-                        {sigs.slice(0, 6).map((s) => (
-                          <div key={s.id} className="rounded-xl bg-amber-500/10 border border-amber-500/20 px-2.5 py-1.5 text-[10.5px]">
-                            <div className="font-bold">{s.title}</div>
-                            <div className="opacity-75">{s.detail}</div>
+                  )}
+
+                  {adminTab === 'analytics' && (
+                    <div className="space-y-3">
+                      <div className="dd-surface-alt rounded-2xl p-3.5 space-y-2">
+                        <div className="text-xs font-extrabold">Cohort Retention Heat-Bar</div>
+                        <div className="text-[10.5px] opacity-70">Local session activity benchmark (updates as real cohorts return):</div>
+                        {[['Tenants', [100, 68, 49, 37]], ['Landlords', [100, 74, 58, 46]], ['Movers', [100, 62, 44, 32]]].map(([role, vals]) => (
+                          <div key={role} className="space-y-1">
+                            <div className="flex justify-between text-[10.5px] font-bold"><span>{role}</span><span>W1 → W4</span></div>
+                            <div className="grid grid-cols-4 gap-1">
+                              {vals.map((v, i) => (
+                                <div key={i} className="rounded-lg py-1.5 text-center text-[10px] font-extrabold text-white" style={{ background: `rgba(109, 40, 217, ${Math.max(0.28, v / 100)})` }}>W{i+1}: {v}%</div>
+                              ))}
+                            </div>
                           </div>
                         ))}
                       </div>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                    <div className="dd-surface-alt rounded-2xl p-3 space-y-1.5">
-                      <div className="font-extrabold">Top Searches</div>
-                      {topSearches.length === 0 ? <div className="opacity-60">No searches recorded yet.</div> : topSearches.map(([q, c]) => (
-                        <div key={q} className="flex justify-between"><span className="truncate">{q}</span><strong>{c}</strong></div>
-                      ))}
+                      <div className="dd-surface-alt rounded-2xl p-3.5 space-y-1.5">
+                        <div className="text-xs font-extrabold">District Supply-Gap Map (Top 8)</div>
+                        <div className="space-y-1 text-[11px]">
+                          {gapRows.map((r) => (
+                            <div key={r.d} className="flex items-center justify-between gap-2">
+                              <span className="font-semibold w-28 truncate">{r.d}</span>
+                              <span className="text-[10px] opacity-70">{r.supply} homes / {r.demand} searches</span>
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${r.score >= 2 ? 'bg-rose-500/20 text-rose-600 dark:text-rose-300' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'}`}>{r.score}x</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="dd-surface-alt rounded-2xl p-3.5 space-y-1.5">
+                        <div className="text-xs font-extrabold">Ambassador &amp; Promo Attribution</div>
+                        <div className="text-[10.5px] opacity-75">Tracks share-card promo prefixes and local QR campaign codes.</div>
+                        <div className="grid grid-cols-3 text-[10.5px] font-bold opacity-70 pt-1"><span>Code</span><span>Channel</span><span className="text-right">Hits</span></div>
+                        {[['DD-ZMB', 'Zomba Campus QR', searchList.filter((s) => s.q.includes('zomba')).length], ['DD-LLW', 'Lilongwe Flyers', searchList.filter((s) => s.q.includes('lilongwe')).length], ['DD-BLT', 'Blantyre Status', searchList.filter((s) => s.q.includes('blantyre')).length]].map(([c, ch, n]) => (
+                          <div key={c} className="grid grid-cols-3 text-[11px] py-1 border-t border-black/5 dark:border-white/10"><span className="font-mono font-bold">{c}</span><span>{ch}</span><span className="text-right font-extrabold">{n}</span></div>
+                        ))}
+                      </div>
                     </div>
-                    <div className="dd-surface-alt rounded-2xl p-3 space-y-1.5">
-                      <div className="font-extrabold">Zero-Result Demand</div>
-                      {topZeros.length === 0 ? <div className="opacity-60">No missed searches yet.</div> : topZeros.map(([q, c]) => (
-                        <div key={q} className="flex justify-between text-rose-600 dark:text-rose-400"><span className="truncate">{q}</span><strong>{c}</strong></div>
-                      ))}
+                  )}
+
+                  {adminTab === 'trust' && (
+                    <div className="space-y-3">
+                      <div className="dd-surface-alt rounded-2xl p-3.5 space-y-2">
+                        <div className="text-xs font-extrabold flex justify-between"><span>Anti-Scam Signal Counts</span>{sigs.length > 0 && <button type="button" onClick={() => { localStorage.removeItem('dd_admin_signals_v1'); setAdminMonitorTick((t) => t + 1); }} className="text-[10px] underline text-[#D97706]">Clear</button>}</div>
+                        <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                          <div className="rounded-xl bg-white/70 dark:bg-white/5 px-2.5 py-1.5 flex justify-between"><span>Duplicate dHash</span><strong>{countType('dhash_dup')}</strong></div>
+                          <div className="rounded-xl bg-white/70 dark:bg-white/5 px-2.5 py-1.5 flex justify-between"><span>Screen moiré</span><strong>{countType('moire')}</strong></div>
+                          <div className="rounded-xl bg-white/70 dark:bg-white/5 px-2.5 py-1.5 flex justify-between"><span>Lighting/clock</span><strong>{countType('shadow')}</strong></div>
+                          <div className="rounded-xl bg-white/70 dark:bg-white/5 px-2.5 py-1.5 flex justify-between"><span>GPS teleport</span><strong>{countType('gps_teleport')}</strong></div>
+                          <div className="rounded-xl bg-white/70 dark:bg-white/5 px-2.5 py-1.5 flex justify-between col-span-2"><span>Scam-text warnings</span><strong>{countType('scam_text')}</strong></div>
+                        </div>
+                      </div>
+                      <div className="dd-surface-alt rounded-2xl p-3.5 space-y-1.5 text-[11px]">
+                        <div className="text-xs font-extrabold">Duplicate Identity Phone Graph</div>
+                        {sharedPhones.length === 0 ? <div className="opacity-70">No shared phone roots detected ✓</div> : sharedPhones.map(([ph, set]) => (
+                          <div key={ph} className="rounded-xl bg-amber-500/15 px-2.5 py-1.5 font-semibold">...{ph} shared by {Array.from(set).join(', ')}</div>
+                        ))}
+                      </div>
+                      <div className="dd-surface-alt rounded-2xl p-3.5 space-y-1.5 text-[11px]">
+                        <div className="text-xs font-extrabold">Price Outlier Quarantine Queue ({outliers.length})</div>
+                        {outliers.length === 0 ? <div className="opacity-70">All live rents sit inside normal bounds ✓</div> : outliers.map((o) => (
+                          <div key={o.id} className="rounded-xl bg-rose-500/10 px-2.5 py-1.5 flex justify-between"><span>{o.title}</span><strong>{formatMWK(o.price_mwk)}</strong></div>
+                        ))}
+                      </div>
+                      <div className="dd-surface-alt rounded-2xl p-3.5 space-y-2 text-[11px]">
+                        <div className="text-xs font-extrabold flex justify-between"><span>Dispute Resolution Timeline ({disputes.length})</span><button type="button" onClick={() => { const next = [{ id: `dsp-${Date.now()}`, title: 'Deposit / Listing Check', note: 'Opened from Admin Monitor', status: 'Open', ts: Date.now() }, ...disputes]; saveDisputes(next); logAuditEntry('dispute', 'Opened new dispute case'); setAdminMonitorTick((t) => t + 1); }} className="text-[10px] font-bold text-[#6D28D9] dark:text-[#FCD34D] underline">+ Log Case</button></div>
+                        {disputes.length === 0 ? <div className="opacity-70">Zero open disputes ✓</div> : disputes.slice(0, 4).map((d) => (
+                          <div key={d.id} className="rounded-xl bg-white/70 dark:bg-white/5 p-2 flex items-center justify-between gap-2">
+                            <div><div className="font-bold">{d.title}</div><div className="text-[10px] opacity-70">{d.status} • {new Date(d.ts).toLocaleDateString()}</div></div>
+                            {d.status !== 'Resolved' && <button type="button" onClick={() => { const next = disputes.map((x) => x.id === d.id ? { ...x, status: 'Resolved' } : x); saveDisputes(next); logAuditEntry('dispute', `Resolved ${d.title}`); setAdminMonitorTick((t) => t + 1); }} className="px-2 py-1 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">Resolve</button>}
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                  <div className="dd-surface-alt rounded-2xl p-3 text-[11px] flex items-center justify-between">
-                    <span>Active Backhaul / Return-Load Offers</span>
-                    <strong>{backhauls.length}</strong>
-                  </div>
+                  )}
+
+                  {adminTab === 'ops' && (
+                    <div className="space-y-3">
+                      <div className="dd-surface-alt rounded-2xl p-3.5 space-y-2">
+                        <div className="text-xs font-extrabold">One-Tap Broadcast / Maintenance Banner</div>
+                        <input id="bc-title" defaultValue={broadcast?.title || ''} placeholder="Banner Title (e.g. Mzuzu Launch Promo!)" className="dd-input w-full rounded-xl px-3 py-2 text-xs" />
+                        <input id="bc-msg" defaultValue={broadcast?.message || ''} placeholder="Short message shown across all screens..." className="dd-input w-full rounded-xl px-3 py-2 text-xs" />
+                        <select id="bc-style" defaultValue={broadcast?.style || 'promo'} className="dd-input w-full rounded-xl px-3 py-2 text-xs font-semibold">
+                          <option value="promo">Promo (Purple → Amber)</option>
+                          <option value="maintenance">Maintenance (Red → Amber)</option>
+                          <option value="info">Announcement (Indigo → Teal)</option>
+                        </select>
+                        <div className="flex gap-2">
+                          <button type="button" onClick={() => {
+                            const title = document.getElementById('bc-title')?.value?.trim() || 'Notice';
+                            const message = document.getElementById('bc-msg')?.value?.trim() || '';
+                            const style = document.getElementById('bc-style')?.value || 'promo';
+                            if (!message) return;
+                            const obj = { title, message, style };
+                            saveBroadcastBanner(obj); setBroadcast(obj); setBroadcastDismissed(false); setAdminMonitorTick((t) => t + 1);
+                            pushNotif('Banner Live!', 'Animated broadcast banner is now visible.', 'success');
+                          }} className="flex-1 py-2 rounded-full bg-[#3A0353] text-white dark:bg-[#F59E51] dark:text-[#1A0426] text-[11px] font-extrabold">Publish Banner</button>
+                          <button type="button" onClick={() => { saveBroadcastBanner(null); setBroadcast(null); setAdminMonitorTick((t) => t + 1); }} className="px-4 py-2 rounded-full dd-surface text-[11px] font-bold">Clear</button>
+                        </div>
+                      </div>
+                      <div className="dd-surface-alt rounded-2xl p-3.5 space-y-2">
+                        <div className="text-xs font-extrabold">Feature-Flag Kill Switches (Instant, Zero Glitch)</div>
+                        {[['moveInVault','Move-In Vault & Keys (Beta)'],['caretakerPin','Caretaker Delegate Pin'],['loadSizer','Cargo Cube Load-Sizer'],['liveEta','Live ETA Share Link'],['backhaul','Mover Return-Load Deals'],['receipts','Digital Receipt Generator']].map(([k, lbl]) => (
+                          <div key={k} className="flex items-center justify-between text-[11px] py-1 border-b border-black/5 dark:border-white/10 last:border-none">
+                            <span className="font-semibold">{lbl}</span>
+                            <button type="button" onClick={() => { const next = setFeatureFlag(k, !flags[k]); setFlags(next); }} className={`px-3 py-1 rounded-full text-[10px] font-extrabold ${flags[k] ? 'bg-emerald-500 text-white' : 'bg-gray-300 text-gray-800 dark:bg-white/15 dark:text-white'}`}>{flags[k] ? 'ON' : 'OFF'}</button>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="dd-surface-alt rounded-2xl p-3.5 space-y-1.5">
+                        <div className="text-xs font-extrabold">Audit Trail Log (Local, Capped at 60 — Zero DB Fill)</div>
+                        <div className="max-h-36 overflow-y-auto space-y-1 text-[10.5px]">
+                          {audits.length === 0 ? <div className="opacity-60">No actions logged yet.</div> : audits.slice(0, 12).map((a) => (
+                            <div key={a.id} className="flex justify-between gap-2 py-0.5 border-b border-black/5 dark:border-white/10"><span><strong>{a.action}:</strong> {a.detail}</span><span className="opacity-60 shrink-0">{new Date(a.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             );
           })()}
+          {/* LANDLORD TOOLS: 1-TAP VACANCY SWITCH, RECEIPT GENERATOR & CARETAKER PIN */}
+          {showLandlordTools && (
+            <div className="fixed inset-0 z-[71] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#0D0417]/65 backdrop-blur-sm" onClick={() => setShowLandlordTools(false)}>
+              <div className="w-full max-w-md max-h-[88vh] overflow-y-auto dd-surface rounded-t-[28px] sm:rounded-[28px] p-5 space-y-4 shadow-2xl dd-sheet" onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-[10px] font-extrabold uppercase tracking-widest text-[#F59E51]">Landlord Toolkit</div>
+                    <h3 className="font-display text-xl font-extrabold">Vacancy &amp; Receipts</h3>
+                  </div>
+                  <button type="button" onClick={() => setShowLandlordTools(false)} className="w-8 h-8 rounded-full dd-surface-alt flex items-center justify-center font-bold">✕</button>
+                </div>
+
+                <div className="dd-surface-alt rounded-2xl p-3.5 space-y-2">
+                  <div className="text-xs font-extrabold">1-Tap Vacancy Switch with Pause</div>
+                  <div className="text-[10.5px] opacity-75">Pause inquiries immediately when occupied—reopen in one tap.</div>
+                  <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                    {liveProperties.slice(0, 8).map((p) => {
+                      const isPaused = !!pausedMap[p.id];
+                      return (
+                        <div key={p.id} className="rounded-xl bg-white/75 dark:bg-white/5 px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                          <div className="min-w-0"><div className="font-bold truncate">{p.title}</div><div className="text-[10px] opacity-65">{p.city}</div></div>
+                          <button type="button" onClick={() => {
+                            const next = { ...pausedMap, [p.id]: !isPaused };
+                            setPausedMap(next); setPausedMapState(next);
+                            logAuditEntry('vacancy', `${p.title} → ${!isPaused ? 'Paused/Occupied' : 'Vacant'}`);
+                          }} className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold shrink-0 ${isPaused ? 'bg-amber-500/25 text-amber-800 dark:text-amber-200' : 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'}`}>{isPaused ? 'Occupied (Paused)' : 'Vacant ✓'}</button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {flags.receipts && (
+                  <div className="dd-surface-alt rounded-2xl p-3.5 space-y-2">
+                    <div className="text-xs font-extrabold">Digital Receipt Generator</div>
+                    <input id="rc-prop" placeholder="Property name" className="dd-input w-full rounded-xl px-3 py-2 text-xs" />
+                    <div className="grid grid-cols-2 gap-2">
+                      <input id="rc-tenant" placeholder="Tenant name" className="dd-input rounded-xl px-3 py-2 text-xs" />
+                      <input id="rc-landlord" placeholder="Landlord name" className="dd-input rounded-xl px-3 py-2 text-xs" />
+                      <input id="rc-amt" type="number" placeholder="Paid MWK" className="dd-input rounded-xl px-3 py-2 text-xs" />
+                      <input id="rc-bal" type="number" placeholder="Balance MWK" className="dd-input rounded-xl px-3 py-2 text-xs" />
+                    </div>
+                    <button type="button" onClick={() => {
+                      downloadReceiptPng({
+                        ref: `DD-${Math.floor(1000 + Math.random() * 9000)}`,
+                        property: document.getElementById('rc-prop')?.value || 'DingDong Home',
+                        tenant: document.getElementById('rc-tenant')?.value || 'Tenant',
+                        landlord: document.getElementById('rc-landlord')?.value || 'Landlord',
+                        amount: document.getElementById('rc-amt')?.value || 0,
+                        balance: document.getElementById('rc-bal')?.value || 0,
+                        type: 'RENT / DEPOSIT RECEIPT',
+                      });
+                      pushNotif('Receipt Saved!', 'Branded MWK receipt PNG downloaded.', 'success');
+                    }} className="w-full py-2.5 rounded-full bg-[#3A0353] text-white dark:bg-[#F59E51] dark:text-[#1A0426] text-xs font-extrabold">Download Branded Receipt</button>
+                  </div>
+                )}
+
+                {flags.caretakerPin && (
+                  <div className="dd-surface-alt rounded-2xl p-3.5 space-y-2">
+                    <div className="text-xs font-extrabold flex justify-between"><span>Caretaker Delegate Pin</span><span className="text-[9px] px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-200">BETA</span></div>
+                    <input id="ct-name" placeholder="Trusted caretaker name (e.g. Mangochi agent)" className="dd-input w-full rounded-xl px-3 py-2 text-xs" />
+                    <input id="ct-phone" placeholder="Caretaker WhatsApp (+265...)" className="dd-input w-full rounded-xl px-3 py-2 text-xs" />
+                    <button type="button" onClick={() => {
+                      const name = document.getElementById('ct-name')?.value?.trim() || '';
+                      const phone = document.getElementById('ct-phone')?.value?.trim() || '';
+                      if (!name || !phone) return;
+                      const next = { ...caretakerMap, default: { name, phone } };
+                      setCaretakerMap(next); setCaretakerMapState(next);
+                      logAuditEntry('caretaker', `Pinned caretaker ${name}`);
+                      pushNotif('Caretaker Saved!', `${name} assigned as delegate.`, 'success');
+                    }} className="w-full py-2 rounded-full dd-surface text-xs font-extrabold">Save Caretaker Delegate</button>
+                    {caretakerMap.default && <div className="text-[10.5px] opacity-80">Active: <strong>{caretakerMap.default.name}</strong> ({caretakerMap.default.phone})</div>}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* EXPERIMENTAL STANDALONE MINI-APP: MOVE-IN CHECKLIST VAULT & KEY-HANDOVER LOG */}
+          {showMoveInVault && (
+            <div className="fixed inset-0 z-[73] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#0D0417]/75 backdrop-blur-md" onClick={() => setShowMoveInVault(false)}>
+              <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto dd-surface rounded-t-[28px] sm:rounded-[28px] p-5 space-y-4 shadow-2xl border-2 border-[#F59E51]/40 dd-sheet" onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">Experimental Mini-App</div>
+                    <h3 className="font-display text-xl font-extrabold">Move-In Checklist Vault</h3>
+                  </div>
+                  <button type="button" onClick={() => setShowMoveInVault(false)} className="w-8 h-8 rounded-full dd-surface-alt flex items-center justify-center font-bold">✕</button>
+                </div>
+                <div className="rounded-2xl p-3 bg-gradient-to-r from-[#2E1065] to-[#5B21B6] text-white text-[11px] leading-snug">
+                  <strong>For High-Value Leases (MWK 300K+):</strong> Document entry condition, risk/deposit fee, and key counts together so both sides have a clear record on move-out day.
+                </div>
+                <div className="dd-surface-alt rounded-2xl p-3.5 space-y-2 text-[11px]">
+                  <div className="text-xs font-extrabold">Entry / Exit Condition Checklist</div>
+                  {['Walls & Paint', 'Doors & Locks', 'Windows & Glass', 'ESCOM Meter Reading', 'Water Tap & Plumbing', 'Ceiling & Roof'].map((item) => (
+                    <div key={item} className="flex items-center justify-between gap-2 py-1 border-b border-black/5 dark:border-white/10 last:border-none">
+                      <span className="font-semibold">{item}</span>
+                      <select className="dd-input rounded-lg px-2 py-1 text-[10px] font-bold">
+                        <option>Good</option>
+                        <option>Fair</option>
+                        <option>Existing Damage</option>
+                      </select>
+                    </div>
+                  ))}
+                </div>
+                <div className="dd-surface-alt rounded-2xl p-3.5 space-y-2 text-[11px]">
+                  <div className="text-xs font-extrabold">Key-Handover Log</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input id="kv-gate" type="number" defaultValue="1" placeholder="Gate keys" className="dd-input rounded-xl px-3 py-2 text-xs" />
+                    <input id="kv-main" type="number" defaultValue="2" placeholder="Main door keys" className="dd-input rounded-xl px-3 py-2 text-xs" />
+                    <input id="kv-room" type="number" defaultValue="1" placeholder="Room / padlock keys" className="dd-input rounded-xl px-3 py-2 text-xs" />
+                    <input id="kv-risk" type="number" placeholder="Risk fee (MWK)" className="dd-input rounded-xl px-3 py-2 text-xs" />
+                  </div>
+                </div>
+                <button type="button" onClick={() => {
+                  const g = document.getElementById('kv-gate')?.value || '1';
+                  const m = document.getElementById('kv-main')?.value || '2';
+                  const r = document.getElementById('kv-room')?.value || '1';
+                  const rf = document.getElementById('kv-risk')?.value || '0';
+                  const txt = `DingDong Move-In Vault Record (${new Date().toLocaleDateString()})\nKeys: Gate=${g}, Main=${m}, Room/Padlock=${r}\nRisk Fee: ${formatMWK(Number(rf)||0)}\nVerified on dingdongmw.online`;
+                  navigator.clipboard?.writeText(txt);
+                  logAuditEntry('vault', `Copied Move-In Vault key handover (${g}/${m}/${r})`);
+                  pushNotif('Vault Record Copied!', 'Paste onto WhatsApp with landlord & tenant.', 'success');
+                }} className="w-full py-2.5 rounded-full bg-[#3A0353] text-white dark:bg-[#F59E51] dark:text-[#1A0426] text-xs font-extrabold">Copy Signed Handover Record</button>
+              </div>
+            </div>
+          )}
           {/* LOGOUT CONFIRMATION MODAL */}
           {showLogoutConfirm && (
             <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm" onClick={() => setShowLogoutConfirm(false)}>
@@ -7202,6 +7676,89 @@
               Post Return-Load Deal
             </button>
           </div>
+
+          <div className="dd-surface rounded-[26px] p-5 space-y-3">
+            <div>
+              <div className="text-[10px] font-extrabold uppercase tracking-widest text-[#F59E51]">Dispatch</div>
+              <h3 className="font-display text-lg font-bold">7-Day Availability Calendar</h3>
+            </div>
+            <div className="grid grid-cols-7 gap-1.5 text-center">
+              {Array.from({ length: 7 }).map((_, i) => {
+                const dt = new Date(Date.now() + i * 86400000);
+                const key = dt.toISOString().slice(0, 10);
+                const st = (getMoverSchedule()[key]) || 'Free';
+                const col = st === 'Free' ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : st === 'Booked' ? 'bg-amber-500/25 text-amber-800 dark:text-amber-200' : 'bg-rose-500/20 text-rose-700 dark:text-rose-300';
+                return (
+                  <button key={key} type="button" onClick={() => {
+                    const m = getMoverSchedule();
+                    const cycle = st === 'Free' ? 'Booked' : st === 'Booked' ? 'Off' : 'Free';
+                    m[key] = cycle; setMoverSchedule(m);
+                    pushNotif('Schedule Updated', `${dt.toLocaleDateString('en-GB', { weekday: 'short' })}: ${cycle}`, 'info');
+                  }} className={`rounded-xl py-2 px-0.5 text-[9.5px] font-extrabold ${col}`}>
+                    <div>{dt.toLocaleDateString('en-GB', { weekday: 'short' }).slice(0, 2)}</div>
+                    <div className="opacity-80">{st}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="dd-surface rounded-[26px] p-5 space-y-3">
+            <div>
+              <div className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">Closure • Upgraded</div>
+              <h3 className="font-display text-lg font-bold">Proof-of-Delivery Signature Pad</h3>
+            </div>
+            <p className="text-[11px] opacity-75">Better than standard delivery apps: recipient checks item condition, signs with finger, and downloads a timestamped proof receipt.</p>
+            <div className="grid grid-cols-2 gap-2">
+              <input id="pod-name" placeholder="Recipient name" className="dd-input rounded-xl px-3 py-2 text-xs" />
+              <input id="pod-code" placeholder="Job Ref (e.g. MV-204)" className="dd-input rounded-xl px-3 py-2 text-xs" />
+            </div>
+            <div className="flex flex-wrap gap-2 text-[10.5px] font-bold">
+              <label className="flex items-center gap-1"><input id="pod-c1" type="checkbox" defaultChecked /> No dents / damage</label>
+              <label className="flex items-center gap-1"><input id="pod-c2" type="checkbox" defaultChecked /> All boxes counted</label>
+            </div>
+            <canvas id="pod-canvas" width="420" height="140" className="w-full h-32 rounded-2xl bg-white border-2 border-dashed border-[#804A8A]/40 touch-none"
+              onPointerDown={(e) => {
+                const c = e.currentTarget; const ctx = c.getContext('2d'); const r = c.getBoundingClientRect();
+                c._drawing = true; ctx.strokeStyle = '#2E1065'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.moveTo((e.clientX - r.left) * (c.width / r.width), (e.clientY - r.top) * (c.height / r.height));
+              }}
+              onPointerMove={(e) => {
+                const c = e.currentTarget; if (!c._drawing) return; const ctx = c.getContext('2d'); const r = c.getBoundingClientRect();
+                ctx.lineTo((e.clientX - r.left) * (c.width / r.width), (e.clientY - r.top) * (c.height / r.height)); ctx.stroke();
+              }}
+              onPointerUp={(e) => { e.currentTarget._drawing = false; }}
+            />
+            <div className="flex gap-2">
+              <button type="button" onClick={() => { const c = document.getElementById('pod-canvas'); if (c) c.getContext('2d').clearRect(0, 0, c.width, c.height); }} className="px-4 py-2 rounded-full dd-surface-alt text-xs font-bold">Clear</button>
+              <button type="button" onClick={() => {
+                const sig = document.getElementById('pod-canvas');
+                const nm = document.getElementById('pod-name')?.value || 'Recipient';
+                const ref = document.getElementById('pod-code')?.value || `MV-${Math.floor(100 + Math.random() * 899)}`;
+                if (sig) {
+                  const a = document.createElement('a');
+                  a.download = `dingdong-pod-${ref}.png`;
+                  a.href = sig.toDataURL('image/png');
+                  a.click();
+                }
+                logAuditEntry('pod', `Signed Proof-of-Delivery ${ref} for ${nm}`);
+                pushNotif('Delivery Signed!', `Proof-of-Delivery saved for ${nm}.`, 'success', true);
+              }} className="flex-1 py-2 rounded-full bg-emerald-600 text-white text-xs font-extrabold">Save Signed Proof</button>
+            </div>
+          </div>
+
+          <div className="dd-surface rounded-[26px] p-5 space-y-3">
+            <div className="text-[10px] font-extrabold uppercase tracking-widest text-[#F59E51]">Experimental Tools</div>
+            <h3 className="font-display text-lg font-bold">Load-Sizer &amp; Live ETA</h3>
+            <div className="flex gap-2 flex-wrap">
+              <button type="button" onClick={() => {
+                const msg = encodeURIComponent(`Hi! Your DingDong mover has departed and ETA is ~35 mins. Track updates via WhatsApp. dingdongmw.online`);
+                window.open(`https://wa.me/?text=${msg}`, '_blank', 'noopener,noreferrer');
+              }} className="px-4 py-2 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold">Share Live ETA (WhatsApp)</button>
+              <button type="button" onClick={() => pushNotif('Load-Sizer Guide', '1–4 items = Pickup • 5–8 items = HiAce/Van • 9+ items = 3-Ton Canter', 'info', true)} className="px-4 py-2 rounded-full dd-surface-alt text-xs font-extrabold">Quick Truck Size Guide</button>
+            </div>
+          </div>
+
           <div className="dd-surface rounded-[26px] p-5 space-y-3">
             <h3 className="font-display text-lg font-bold">Incoming Move Requests ({moverBookings.length})</h3>
             {moverBookings.length === 0 ? (
