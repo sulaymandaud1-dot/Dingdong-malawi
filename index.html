@@ -704,30 +704,315 @@
     };
     function ProofTipBubble({ storageKey, code, targetLabel = 'the room or doorway', open, onClose }) {
       if (!open) return null;
+      const dismiss = () => { try { localStorage.setItem(storageKey, '1'); } catch {} onClose(); };
       return (
-        <div className="relative z-30 mt-1 mb-2">
-          <div className="relative rounded-2xl bg-[#1A0426] text-white p-3.5 shadow-2xl border border-[#FCD34D]/35 text-[11px] leading-snug space-y-2">
-            <div className="font-extrabold text-[#FCD34D] flex items-center justify-between gap-2">
-              <span>How to verify with {code}</span>
-              <button type="button" onClick={onClose} aria-label="Close tip" className="w-5 h-5 rounded-full bg-white/15 flex items-center justify-center text-[10px]">✕</button>
+        <>
+          <div
+            onClick={dismiss}
+            className="fixed inset-0 z-[65] bg-[#0D0417]/55 backdrop-blur-[2px]"
+            aria-hidden="true"
+          />
+          <div className="relative z-[66] mt-2 mb-1">
+            <div className="w-4 h-4 bg-white dark:bg-[#231036] border-l border-t border-[#F59E51]/60 rotate-45 ml-auto mr-6 -mb-2.5 relative z-10 shadow-sm" />
+            <div className="relative rounded-2xl bg-white dark:bg-[#231036] text-[#1A0426] dark:text-white p-4 shadow-[0_18px_45px_rgba(26,4,38,0.35)] border-2 border-[#F59E51]/70 text-[12px] leading-snug space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-extrabold text-[#3A0353] dark:text-[#FCD34D]">
+                  <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#F59E51]/20 text-[#B45309] dark:text-[#FCD34D] text-[12px]">!</span>
+                  <span>Use code <span className="font-mono px-1.5 py-0.5 rounded bg-[#F59E51]/20 text-[#B45309] dark:text-[#FCD34D]">{code}</span></span>
+                </div>
+                <button type="button" onClick={dismiss} aria-label="Close tip" className="w-6 h-6 rounded-full bg-black/5 dark:bg-white/15 flex items-center justify-center text-[11px] font-bold">✕</button>
+              </div>
+              <ol className="list-decimal pl-4 space-y-1.5 text-[#3B264F] dark:text-purple-100/90 text-[11.5px]">
+                <li>Write <strong>{code}</strong> clearly on paper (or show it on a second screen).</li>
+                <li>Stand inside <strong>{targetLabel}</strong> so the code is visible in the photo.</li>
+                <li>Take a bright, steady photo — dark, blurry, or recycled snaps are flagged.</li>
+              </ol>
+              <button
+                type="button"
+                onClick={dismiss}
+                className="w-full py-2 rounded-full bg-[#3A0353] dark:bg-[#F59E51] text-white dark:text-[#1A0426] text-[12px] font-extrabold active:scale-95 dd-spring shadow-sm"
+              >
+                Got it
+              </button>
             </div>
-            <ol className="list-decimal pl-4 space-y-1 text-purple-50/90">
-              <li>Write <strong>{code}</strong> clearly on paper (or show it on a second screen).</li>
-              <li>Stand inside <strong>{targetLabel}</strong> so the code is visible in the photo.</li>
-              <li>Take a bright, steady photo — dark or blurry snaps are rejected automatically.</li>
-            </ol>
-            <button
-              type="button"
-              onClick={() => { try { localStorage.setItem(storageKey, '1'); } catch {} onClose(); }}
-              className="w-full py-1.5 rounded-full bg-[#F59E51] text-[#1A0426] text-[11px] font-extrabold active:scale-95 dd-spring"
-            >
-              Got it
-            </button>
           </div>
-          <div className="w-3 h-3 bg-[#1A0426] border-r border-b border-[#FCD34D]/35 rotate-45 mx-auto -mt-1.5" />
-        </div>
+        </>
       );
     }
+
+    // ===== PHASE A: BREAKTHROUGH ON-DEVICE ALGORITHMS (v40.15) =====
+    function logAdminSignal(type, title, detail, meta = {}) {
+      try {
+        const key = 'dd_admin_signals_v1';
+        const list = JSON.parse(localStorage.getItem(key) || '[]');
+        list.unshift({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, ts: Date.now(), type, title, detail, meta });
+        localStorage.setItem(key, JSON.stringify(list.slice(0, 80)));
+      } catch {}
+    }
+
+    function readAdminSignals() {
+      try { return JSON.parse(localStorage.getItem('dd_admin_signals_v1') || '[]'); } catch { return []; }
+    }
+
+    function logSearchDemand(query, resultCount) {
+      const q = (query || '').trim().toLowerCase();
+      if (q.length < 2) return;
+      try {
+        const key = 'dd_search_analytics_v1';
+        const list = JSON.parse(localStorage.getItem(key) || '[]');
+        list.unshift({ ts: Date.now(), q, zero: resultCount === 0 });
+        localStorage.setItem(key, JSON.stringify(list.slice(0, 120)));
+      } catch {}
+    }
+
+    function computeDHashFromCanvas(img) {
+      try {
+        const W = 9, H = 8;
+        const c = document.createElement('canvas');
+        c.width = W; c.height = H;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, W, H);
+        const d = ctx.getImageData(0, 0, W, H).data;
+        let bits = '';
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W - 1; x++) {
+            const i1 = (y * W + x) * 4;
+            const i2 = (y * W + x + 1) * 4;
+            const l1 = 0.299 * d[i1] + 0.587 * d[i1 + 1] + 0.114 * d[i1 + 2];
+            const l2 = 0.299 * d[i2] + 0.587 * d[i2 + 1] + 0.114 * d[i2 + 2];
+            bits += l1 < l2 ? '1' : '0';
+          }
+        }
+        return bits;
+      } catch { return ''; }
+    }
+
+    function hammingDist(a, b) {
+      if (!a || !b || a.length !== b.length) return 999;
+      let diff = 0;
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) diff++;
+      return diff;
+    }
+
+    function checkDuplicateDHash(hash, label = 'Photo') {
+      if (!hash) return { duplicate: false, dist: 999 };
+      try {
+        const key = 'dd_dhash_v1';
+        const seen = JSON.parse(localStorage.getItem(key) || '[]');
+        let minD = 999;
+        for (const item of seen) {
+          const d = hammingDist(hash, item.h);
+          if (d < minD) minD = d;
+        }
+        seen.unshift({ h: hash, ts: Date.now(), label });
+        localStorage.setItem(key, JSON.stringify(seen.slice(0, 150)));
+        if (minD <= 6) {
+          logAdminSignal('dhash_dup', 'Possible Duplicate Photo', `${label} matches a previously seen photo (Hamming ${minD}/64).`);
+          return { duplicate: true, dist: minD };
+        }
+        return { duplicate: false, dist: minD };
+      } catch { return { duplicate: false, dist: 999 }; }
+    }
+
+    function scoreScamText(text) {
+      const t = (text || '').toLowerCase();
+      if (!t.trim()) return { score: 0, flags: [] };
+      const flags = [];
+      let score = 0;
+      const rules = [
+        { re: /commitment fee|booking fee first|send money first|pay before view|deposit to reserve/, pts: 35, label: 'Deposit-bait phrase' },
+        { re: /airtel money|tnm mpamba|mpamba first|western union|moneygram/, pts: 30, label: 'Upfront mobile-money mention' },
+        { re: /out of the country|overseas|currently abroad|relocated abroad|urgent relocation/, pts: 25, label: 'Abroad / urgency cue' },
+        { re: /(zero|oh)\s+(eight|nine)\s+(eight|nine|zero|one|two|three|four|five|six|seven)/, pts: 30, label: 'Disguised phone number' },
+        { re: /\+?\d[\d\s\-]{7,}\d/, pts: 15, label: 'Embedded phone number' },
+      ];
+      for (const r of rules) {
+        if (r.re.test(t)) { score += r.pts; flags.push(r.label); }
+      }
+      return { score: Math.min(100, score), flags };
+    }
+
+    function recordGpsTeleportCheck(lat, lng, districtLabel = '') {
+      try {
+        const key = 'dd_last_gps_v1';
+        const prev = JSON.parse(localStorage.getItem(key) || 'null');
+        const now = Date.now();
+        localStorage.setItem(key, JSON.stringify({ lat, lng, ts: now, district: districtLabel }));
+        if (prev && typeof prev.lat === 'number' && typeof prev.lng === 'number') {
+          const distKm = typeof haversineKm === 'function' ? haversineKm(prev.lat, prev.lng, lat, lng) : 0;
+          const hrs = Math.max(0.016, (now - (prev.ts || now)) / 3600000);
+          const speedKmh = distKm / hrs;
+          if (distKm > 15 && hrs >= (1 / 60) && speedKmh > 110) {
+            logAdminSignal('gps_teleport', 'Impossible-Travel GPS Flag', `${Math.round(distKm)} km between ${prev.district || 'prior pin'} and ${districtLabel || 'new pin'} (~${Math.round(speedKmh)} km/h).`);
+            return { flagged: true, speedKmh: Math.round(speedKmh), distKm: Math.round(distKm) };
+          }
+        }
+      } catch {}
+      return { flagged: false, speedKmh: 0, distKm: 0 };
+    }
+
+    function normalizeAreaPhonetic(s) {
+      return (s || '')
+        .toLowerCase()
+        .replace(/forty[\s\-]?seven/g, '47')
+        .replace(/a(\d{1,2})/g, 'area $1')
+        .replace(/ph/g, 'f')
+        .replace(/aw/g, 'wa')
+        .replace(/r/g, 'l')
+        .replace(/(.)+/g, '$1')
+        .replace(/[^a-z0-9\s]/g, '')
+        .trim();
+    }
+
+    function fuzzyAreaMatch(haystack, query) {
+      const q = (query || '').trim().toLowerCase();
+      if (!q) return true;
+      const h = (haystack || '').toLowerCase();
+      if (h.includes(q)) return true;
+      const nq = normalizeAreaPhonetic(q);
+      const nh = normalizeAreaPhonetic(h);
+      if (nq && nh.includes(nq)) return true;
+      if (nq.length >= 4) {
+        let hits = 0;
+        const total = nq.length - 2;
+        for (let i = 0; i < total; i++) {
+          if (nh.includes(nq.slice(i, i + 3))) hits++;
+        }
+        return total > 0 && (hits / total) >= 0.55;
+      }
+      return false;
+    }
+
+    function getBackhauls() {
+      try { return JSON.parse(localStorage.getItem('dd_backhauls_v1') || '[]'); } catch { return []; }
+    }
+
+    function saveBackhaul(entry) {
+      try {
+        const list = getBackhauls();
+        list.unshift({ ...entry, id: `bh-${Date.now()}`, ts: Date.now() });
+        localStorage.setItem('dd_backhauls_v1', JSON.stringify(list.slice(0, 30)));
+        return list;
+      } catch { return []; }
+    }
+
+    function removeBackhaul(id) {
+      try {
+        const next = getBackhauls().filter((b) => b.id !== id);
+        localStorage.setItem('dd_backhauls_v1', JSON.stringify(next));
+        return next;
+      } catch { return []; }
+    }
+
+    async function downloadWhatsAppPromoCard(prop) {
+      try {
+        const W = 1080, H = 1920;
+        const canvas = document.createElement('canvas');
+        canvas.width = W; canvas.height = H;
+        const ctx = canvas.getContext('2d');
+        const grad = ctx.createLinearGradient(0, 0, W, H);
+        grad.addColorStop(0, '#2E1065');
+        grad.addColorStop(0.55, '#3A0353');
+        grad.addColorStop(1, '#1A0426');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Top amber bar
+        ctx.fillStyle = '#F59E51';
+        ctx.fillRect(0, 0, W, 22);
+
+        // Brand header
+        ctx.fillStyle = '#FCD34D';
+        ctx.font = 'bold 42px sans-serif';
+        ctx.fillText('DINGDONG MALAWI', 70, 118);
+        ctx.fillStyle = 'rgba(255,255,255,0.78)';
+        ctx.font = '30px sans-serif';
+        ctx.fillText('Verified Homes • Student Dorms • Movers', 70, 165);
+
+        // Property photo card
+        const cardX = 70, cardY = 220, cardW = W - 140, cardH = 820;
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(cardX, cardY, cardW, cardH, 40);
+        ctx.clip();
+        ctx.fillStyle = '#4C1D95';
+        ctx.fillRect(cardX, cardY, cardW, cardH);
+        const rawCover = (Array.isArray(prop.gallery_urls) && prop.gallery_urls.find((u) => !String(u).includes('#proof='))) || prop.cover_url || '';
+        if (rawCover) {
+          try {
+            const pImg = await new Promise((res, rej) => {
+              const el = new Image();
+              el.crossOrigin = 'anonymous';
+              el.onload = () => res(el);
+              el.onerror = rej;
+              el.src = rawCover.split('#')[0];
+            });
+            const s = Math.max(cardW / pImg.width, cardH / pImg.height);
+            ctx.drawImage(pImg, cardX + (cardW - pImg.width * s) / 2, cardY + (cardH - pImg.height * s) / 2, pImg.width * s, pImg.height * s);
+          } catch {}
+        }
+        ctx.restore();
+
+        // Price pill
+        ctx.fillStyle = '#F59E51';
+        ctx.beginPath();
+        ctx.roundRect(70, 1085, 520, 92, 46);
+        ctx.fill();
+        ctx.fillStyle = '#1A0426';
+        ctx.font = 'bold 46px sans-serif';
+        ctx.fillText(`${formatMWK(prop.price_mwk)} / mo`, 108, 1146);
+
+        // Title & location
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'bold 54px sans-serif';
+        ctx.fillText((prop.title || 'Verified Listing').slice(0, 28), 70, 1265);
+        ctx.fillStyle = '#E9D5FF';
+        ctx.font = '38px sans-serif';
+        ctx.fillText(`${prop.area || ''}, ${prop.city || ''}`, 70, 1325);
+
+        // Promo code pill
+        const promo = `DD-${String(prop.city || 'MW').slice(0, 3).toUpperCase()}${String(Math.abs(String(prop.id || '4').charCodeAt(0) % 9) + 1)}`;
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        ctx.beginPath();
+        ctx.roundRect(70, 1385, 580, 120, 28);
+        ctx.fill();
+        ctx.fillStyle = '#FCD34D';
+        ctx.font = 'bold 28px sans-serif';
+        ctx.fillText('PROMO CODE', 105, 1432);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'bold 48px monospace';
+        ctx.fillText(promo, 105, 1484);
+
+        // Dingo mascot bottom-right
+        try {
+          const mImg = await new Promise((res, rej) => {
+            const el = new Image();
+            el.crossOrigin = 'anonymous';
+            el.onload = () => res(el);
+            el.onerror = rej;
+            el.src = './dingo-mascot.png';
+          });
+          ctx.drawImage(mImg, W - 360, 1370, 290, 290);
+        } catch {}
+
+        // Footer CTA
+        ctx.fillStyle = '#FCD34D';
+        ctx.font = 'bold 42px sans-serif';
+        ctx.fillText('dingdongmw.online', 70, 1785);
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        ctx.font = '30px sans-serif';
+        ctx.fillText('Find verified homes & movers across Malawi', 70, 1835);
+
+        const link = document.createElement('a');
+        link.download = `dingdong-status-${promo}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        return promo;
+      } catch {
+        return null;
+      }
+    }
+
     function RoomTagIcon({ roomKey, className = 'w-3.5 h-3.5' }) {
       const c = { viewBox: '0 0 24 24', className, fill: 'none', stroke: 'currentColor', strokeWidth: '1.8', strokeLinecap: 'round', strokeLinejoin: 'round' };
       if (roomKey === 'bedroom') return (<svg {...c}><path d="M3 17v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5" /><path d="M3 14h18" /><path d="M6 10V8a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2" /></svg>);
@@ -887,6 +1172,35 @@
         const std = Math.sqrt(varSum / (S * S));
         const edge = edgeCount > 0 ? edgeSum / edgeCount : 0;
         const contrastPct = edgeCount > 0 ? (highContrast / edgeCount) * 100 : 0;
+        // Screen-recapture moiré detector (alternating high-freq horizontal oscillation)
+        let moireHits = 0;
+        let moireTot = 0;
+        for (let y = 2; y < S - 2; y += 2) {
+          for (let x = 2; x < S - 2; x += 2) {
+            const idx = y * S + x;
+            const d1 = gray[idx] - gray[idx - 1];
+            const d2 = gray[idx + 1] - gray[idx];
+            if (d1 * d2 < -280) moireHits++;
+            moireTot++;
+          }
+        }
+        const moireRatio = moireTot > 0 ? (moireHits / moireTot) * 100 : 0;
+        const possibleMoire = moireRatio > 14.5;
+        if (possibleMoire) {
+          logAdminSignal('moire', 'Possible Screen Photo (Moiré)', `High-frequency grid pattern (${moireRatio.toFixed(1)}%) — manual Admin review suggested.`);
+        }
+        // Shadow / Clock consistency check (soft flag only)
+        let rSum = 0, bSum = 0;
+        for (let i = 0; i < S * S; i++) { rSum += data[i * 4]; bSum += data[i * 4 + 2]; }
+        const avgR = rSum / (S * S), avgB = bSum / (S * S);
+        const capHour = new Date(file.lastModified || Date.now()).getHours();
+        const shadowFlag = (capHour >= 10 && capHour <= 15 && mean < 62) || (capHour >= 11 && capHour <= 14 && avgB > avgR + 28);
+        if (shadowFlag) {
+          logAdminSignal('shadow', 'Lighting / Time Mismatch', `Captured around ${capHour}:00 with brightness ${Math.round(mean)}/255 — soft check only.`);
+        }
+        // Perceptual dHash duplicate radar
+        const dhash = computeDHashFromCanvas(img);
+        const dupRes = checkDuplicateDHash(dhash, file.name || 'Proof photo');
         if (mean < 30) {
           return { ok: false, reason: `Too dark (brightness ${Math.round(mean)}/255). Turn on a light or uncover the camera and retake.`, mean: Math.round(mean), std: Math.round(std), edge: Math.round(edge) };
         }
@@ -968,6 +1282,12 @@
     const RULE_OPTIONS = ['Family Only', 'Students Welcome', 'Pets Allowed', 'No Smoking'];
 
     async function compressImageFile(file, maxDim = 1080, quality = 0.72) {
+      try {
+        const eff = navigator.connection && navigator.connection.effectiveType;
+        if (eff === 'slow-2g' || eff === '2g') { maxDim = Math.min(maxDim, 840); quality = Math.min(quality, 0.62); }
+        else if (eff === '3g') { maxDim = Math.min(maxDim, 960); quality = Math.min(quality, 0.68); }
+        else if (eff === '4g') { quality = Math.max(quality, 0.74); }
+      } catch {}
       if (!file || !file.type || !file.type.startsWith('image/')) return file;
       try {
         const img = await new Promise((resolve, reject) => {
@@ -2373,6 +2693,9 @@
       const [showAuth, setShowAuth] = useState(false);
       const [showAccountMenu, setShowAccountMenu] = useState(false);
       const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+      const [showAdminMonitor, setShowAdminMonitor] = useState(false);
+      const [backhauls, setBackhauls] = useState(() => getBackhauls());
+      const [adminMonitorTick, setAdminMonitorTick] = useState(0);
       const [authMode, setAuthMode] = useState('login');
       const [selectedProperty, setSelectedProperty] = useState(null);
       const [expandingId, setExpandingId] = useState(null);
@@ -3016,7 +3339,7 @@
           const q = searchQuery.trim().toLowerCase();
           const gallery = Array.isArray(p.gallery_urls) ? p.gallery_urls : [];
           const roomMatch = activeSearchRoom ? findRoomPhotoIndex(gallery, activeSearchRoom.key) >= 0 : false;
-          const qOk = !q || roomMatch || (p.title || '').toLowerCase().includes(q) || (p.area || '').toLowerCase().includes(q) || (p.city || '').toLowerCase().includes(q) || (p.near_college || '').toLowerCase().includes(q) || (p.description || '').toLowerCase().includes(q);
+          const qOk = !q || roomMatch || fuzzyAreaMatch(`${p.title || ''} ${p.area || ''} ${p.city || ''} ${p.near_college || ''} ${p.description || ''}`, q);
           return notHidden && cityOk && typeOk && collegeOk && budgetOk && savedOk && amenityOk && qOk;
         }).sort((a, b) => {
           if (sortBy === 'price_asc') return (Number(a.price_mwk) || 0) - (Number(b.price_mwk) || 0);
@@ -3486,6 +3809,21 @@
                             {hiddenIds.length}
                           </span>
                         </button>
+                        {viewProfile?.is_admin && (
+                          <button
+                            type="button"
+                            onClick={() => { setShowAccountMenu(false); setAdminMonitorTick((t) => t + 1); setShowAdminMonitor(true); }}
+                            className="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold hover:bg-[#804A8A]/10 flex items-center justify-between gap-2 text-[#3A0353] dark:text-[#FCD34D]"
+                          >
+                            <span className="flex items-center gap-2">
+                              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                              <span>Admin Monitor</span>
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#F59E51]/20 text-[#B45309] dark:text-[#FCD34D]">
+                              {readAdminSignals().length}
+                            </span>
+                          </button>
+                        )}
                         {viewProfile?.is_admin && (
                           <button
                             type="button"
@@ -4088,6 +4426,26 @@
                       No movers based in <strong>{moveFromCity !== 'All Cities' ? moveFromCity : moveToCity}</strong> yet — showing available movers from other Malawi cities.
                     </div>
                   )}
+                  {backhauls.length > 0 && (
+                    <div className="mb-3 rounded-[22px] p-3.5 bg-gradient-to-r from-[#2E1065] to-[#5B21B6] text-white space-y-2 shadow-lg">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#FCD34D]">Discounted Return Loads</span>
+                        <span className="text-[10px] opacity-80">Empty trucks heading back</span>
+                      </div>
+                      <div className="flex gap-2 overflow-x-auto pb-1">
+                        {backhauls.map((bh) => (
+                          <div key={bh.id} className="shrink-0 w-56 rounded-2xl bg-white/12 border border-white/20 p-2.5 text-[11px] space-y-1">
+                            <div className="font-extrabold text-[#FCD34D]">{bh.from} → {bh.to}</div>
+                            <div className="opacity-90">{bh.fleet} • {bh.vehicle}</div>
+                            <div className="flex items-center justify-between pt-0.5">
+                              <span className="font-bold">{bh.price_mwk > 0 ? formatMWK(bh.price_mwk) : 'Negotiable'}</span>
+                              <span className="text-[10px] opacity-75">{bh.date}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   {displayedMovers.length === 0 ? (
                     <div className="dd-surface rounded-[28px] p-12 text-center space-y-2">
                       <h3 className="font-display text-lg font-bold">No approved movers in this category yet</h3>
@@ -4532,6 +4890,99 @@
           )}
 
           {/* BIN / HIDDEN LISTINGS SHEET (Local, Zero SQL) */}
+          {/* ZERO-COST ADMIN MONITOR COMMAND CENTER */}
+          {showAdminMonitor && (() => {
+            const sigs = readAdminSignals();
+            const dayAgo = Date.now() - 86400000;
+            const recentSigs = sigs.filter((s) => s.ts >= dayAgo);
+            const countType = (t) => sigs.filter((s) => s.type === t).length;
+            const vacantCnt = liveProperties.filter((p) => String(p.status || 'available').toLowerCase() !== 'occupied').length;
+            const occCnt = liveProperties.length - vacantCnt;
+            let searchList = [];
+            try { searchList = JSON.parse(localStorage.getItem('dd_search_analytics_v1') || '[]'); } catch {}
+            const qMap = {};
+            const zMap = {};
+            searchList.forEach((s) => {
+              qMap[s.q] = (qMap[s.q] || 0) + 1;
+              if (s.zero) zMap[s.q] = (zMap[s.q] || 0) + 1;
+            });
+            const topSearches = Object.entries(qMap).sort((a, b) => b[1] - a[1]).slice(0, 4);
+            const topZeros = Object.entries(zMap).sort((a, b) => b[1] - a[1]).slice(0, 4);
+            return (
+              <div className="fixed inset-0 z-[72] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#0D0417]/65 backdrop-blur-sm" onClick={() => setShowAdminMonitor(false)}>
+                <div className="w-full max-w-lg max-h-[88vh] overflow-y-auto dd-surface rounded-t-[28px] sm:rounded-[28px] p-5 space-y-4 shadow-2xl border border-[#804A8A]/20 dd-sheet" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-[10px] font-extrabold uppercase tracking-widest text-[#F59E51]">Zero-Cost Command Center</div>
+                      <h3 className="font-display text-xl font-extrabold">Admin Monitor</h3>
+                    </div>
+                    <button type="button" onClick={() => setShowAdminMonitor(false)} className="w-8 h-8 rounded-full dd-surface-alt flex items-center justify-center font-bold">✕</button>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                    <div className="dd-surface-alt rounded-2xl p-3">
+                      <div className="text-lg font-extrabold">{liveProperties.length}</div>
+                      <div className="text-[10px] opacity-70">Live Homes</div>
+                    </div>
+                    <div className="dd-surface-alt rounded-2xl p-3">
+                      <div className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400">{vacantCnt}</div>
+                      <div className="text-[10px] opacity-70">Vacant</div>
+                    </div>
+                    <div className="dd-surface-alt rounded-2xl p-3">
+                      <div className="text-lg font-extrabold text-[#B45309] dark:text-[#FCD34D]">{occCnt}</div>
+                      <div className="text-[10px] opacity-70">Occupied</div>
+                    </div>
+                    <div className="dd-surface-alt rounded-2xl p-3">
+                      <div className="text-lg font-extrabold text-rose-500">{recentSigs.length}</div>
+                      <div className="text-[10px] opacity-70">Flags (24h)</div>
+                    </div>
+                  </div>
+                  <div className="dd-surface-alt rounded-2xl p-3.5 space-y-2">
+                    <div className="text-xs font-extrabold flex items-center justify-between">
+                      <span>Trust & Anti-Scam Signals</span>
+                      {sigs.length > 0 && (
+                        <button type="button" onClick={() => { localStorage.removeItem('dd_admin_signals_v1'); setAdminMonitorTick((t) => t + 1); }} className="text-[10px] font-bold text-[#B45309] dark:text-[#FCD34D] underline">Clear</button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                      <div className="rounded-xl bg-white/70 dark:bg-white/5 px-2.5 py-1.5 flex justify-between"><span>Duplicate photos</span><strong>{countType('dhash_dup')}</strong></div>
+                      <div className="rounded-xl bg-white/70 dark:bg-white/5 px-2.5 py-1.5 flex justify-between"><span>Screen moiré</span><strong>{countType('moire')}</strong></div>
+                      <div className="rounded-xl bg-white/70 dark:bg-white/5 px-2.5 py-1.5 flex justify-between"><span>Lighting / time</span><strong>{countType('shadow')}</strong></div>
+                      <div className="rounded-xl bg-white/70 dark:bg-white/5 px-2.5 py-1.5 flex justify-between"><span>GPS teleport</span><strong>{countType('gps_teleport')}</strong></div>
+                      <div className="rounded-xl bg-white/70 dark:bg-white/5 px-2.5 py-1.5 flex justify-between col-span-2"><span>Scam-text warnings</span><strong>{countType('scam_text')}</strong></div>
+                    </div>
+                    {sigs.length > 0 && (
+                      <div className="space-y-1 pt-1 max-h-36 overflow-y-auto">
+                        {sigs.slice(0, 6).map((s) => (
+                          <div key={s.id} className="rounded-xl bg-amber-500/10 border border-amber-500/20 px-2.5 py-1.5 text-[10.5px]">
+                            <div className="font-bold">{s.title}</div>
+                            <div className="opacity-75">{s.detail}</div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                    <div className="dd-surface-alt rounded-2xl p-3 space-y-1.5">
+                      <div className="font-extrabold">Top Searches</div>
+                      {topSearches.length === 0 ? <div className="opacity-60">No searches recorded yet.</div> : topSearches.map(([q, c]) => (
+                        <div key={q} className="flex justify-between"><span className="truncate">{q}</span><strong>{c}</strong></div>
+                      ))}
+                    </div>
+                    <div className="dd-surface-alt rounded-2xl p-3 space-y-1.5">
+                      <div className="font-extrabold">Zero-Result Demand</div>
+                      {topZeros.length === 0 ? <div className="opacity-60">No missed searches yet.</div> : topZeros.map(([q, c]) => (
+                        <div key={q} className="flex justify-between text-rose-600 dark:text-rose-400"><span className="truncate">{q}</span><strong>{c}</strong></div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="dd-surface-alt rounded-2xl p-3 text-[11px] flex items-center justify-between">
+                    <span>Active Backhaul / Return-Load Offers</span>
+                    <strong>{backhauls.length}</strong>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
           {/* LOGOUT CONFIRMATION MODAL */}
           {showLogoutConfirm && (
             <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm" onClick={() => setShowLogoutConfirm(false)}>
@@ -4894,6 +5345,7 @@
       const moverCostAmt = includeMoverEst ? estMove : 0;
       const moveInTotal = rentAmt + depositTotal + viewingFeeAmt + moverCostAmt;
 
+      const [showShareMenu, setShowShareMenu] = useState(false);
       const handleShare = async () => {
         const text = `Check out "${prop.title}" in ${prop.area}, ${prop.city} for ${formatMWK(prop.price_mwk)}/mo on DingDong Malawi!`;
         if (navigator.share) {
@@ -4986,9 +5438,16 @@
                     </svg>
                   </button>
                 )}
-                <button onClick={handleShare} className="w-9 h-9 rounded-full bg-white/90 text-[#1A0426] flex items-center justify-center shadow" aria-label="Share">
+                <button onClick={() => setShowShareMenu((v) => !v)} className="w-9 h-9 rounded-full bg-white/90 text-[#1A0426] flex items-center justify-center shadow" aria-label="Share">
                   <Icon name="share" className="w-4 h-4" />
                 </button>
+                {showShareMenu && (
+                  <div onClick={(e) => e.stopPropagation()} className="absolute top-12 right-12 z-40 w-52 rounded-2xl dd-surface shadow-2xl border border-[#804A8A]/20 p-1.5 space-y-1 text-left">
+                    <button type="button" onClick={() => { setShowShareMenu(false); handleShare(); }} className="w-full text-left px-3 py-2 rounded-xl text-[11px] font-bold hover:bg-[#804A8A]/10">Copy / Share Link</button>
+                    <button type="button" onClick={async () => { setShowShareMenu(false); const p = await downloadWhatsAppPromoCard(prop); if (p) pushNotif('Status Card Ready!', `Saved 9:16 card with promo code ${p}.`, 'success'); }} className="w-full text-left px-3 py-2 rounded-xl text-[11px] font-bold text-[#3A0353] dark:text-[#FCD34D] hover:bg-[#F59E51]/15">WhatsApp Status Card (9:16)</button>
+                    <a href="./dingdong-qr-classic.png" download="dingdong-qr-classic.png" onClick={() => setShowShareMenu(false)} className="block w-full text-left px-3 py-2 rounded-xl text-[11px] font-bold hover:bg-[#804A8A]/10">Download App QR Code</a>
+                  </div>
+                )}
                 <button onClick={onToggleSave} className={`w-9 h-9 rounded-full flex items-center justify-center shadow ${isSaved ? 'bg-[#F59E51] text-[#1A0426]' : 'bg-white/90 text-[#1A0426]'}`} aria-label="Save">
                   <Icon name="heart" className={`w-4 h-4 ${isSaved ? 'fill-current' : 'fill-none'}`} />
                 </button>
@@ -6347,7 +6806,7 @@
     }
 
     function MoverWorkspace({
-      firstName, authUser, profile, movers, bookings, onRefresh, onUpdateBookingStatus, onOpenPass, onLogout, darkMode, setDarkMode, pushNotif
+      setBackhauls, firstName, authUser, profile, movers, bookings, onRefresh, onUpdateBookingStatus, onOpenPass, onLogout, darkMode, setDarkMode, pushNotif
     }) {
       const myMover = movers.find((m) => m.user_id === authUser?.id || (profile?.phone && m.phone === profile.phone));
       const [companyName, setCompanyName] = useState(myMover?.company_name || '');
@@ -6395,6 +6854,7 @@
       }, [plateFile]);
       const fleetGpsCheck = useMemo(() => {
         if (!fleetGps) return { status: 'none', km: null, nearest: null, acc: null };
+        recordGpsTeleportCheck(fleetGps.lat, fleetGps.lon, moverCity);
         return evaluateGpsDistrictMatch(moverCity, fleetGps.lat, fleetGps.lon, fleetGps.acc);
       }, [fleetGps, moverCity]);
       const handleFleetGps = () => {
@@ -6630,7 +7090,7 @@
                   >
                     ?
                   </button>
-                  <button type="button" onClick={() => setFleetCode(genProofCode().replace('DD-', 'DF-'))} className="text-[10px] font-bold px-2.5 py-1 rounded-full dd-surface">
+                  <button type="button" onClick={() => setFleetCode(genProofCode().replace('DD-', 'DF-'))} className={`text-[10px] font-mono font-extrabold px-2.5 py-1 rounded-full dd-surface transition-all ${showFleetTip && moverBasicsDone ? 'relative z-[66] ring-2 ring-[#F59E51] shadow-[0_0_0_4px_rgba(245,158,81,0.28)]' : ''}`}>
                     {fleetCode}
                   </button>
                 </div>
@@ -6700,6 +7160,48 @@
             </button>
           </form>
 
+
+          <div className="dd-surface rounded-[26px] p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="text-[10px] font-extrabold uppercase tracking-widest text-[#F59E51]">Return-Load Discount</div>
+                <h3 className="font-display text-lg font-bold">Empty Truck Heading Back?</h3>
+              </div>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Save Fuel</span>
+            </div>
+            <p className="text-[11px] opacity-75">Post an empty return trip at a discount so students and tenants can grab it on your way back.</p>
+            <div className="grid grid-cols-2 gap-2">
+              <select id="bh-from" className="dd-input rounded-xl px-3 py-2 text-xs font-semibold">
+                {Object.keys(CITY_COORDS).map((d) => <option key={d} value={d}>From: {d}</option>)}
+              </select>
+              <select id="bh-to" className="dd-input rounded-xl px-3 py-2 text-xs font-semibold">
+                {Object.keys(CITY_COORDS).map((d) => <option key={d} value={d}>To: {d}</option>)}
+              </select>
+              <input id="bh-date" type="date" className="dd-input rounded-xl px-3 py-2 text-xs" />
+              <input id="bh-price" type="number" placeholder="Special MWK" className="dd-input rounded-xl px-3 py-2 text-xs" />
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const from = document.getElementById('bh-from')?.value || 'Lilongwe';
+                const to = document.getElementById('bh-to')?.value || 'Zomba';
+                const date = document.getElementById('bh-date')?.value || new Date().toISOString().slice(0, 10);
+                const price = Number(document.getElementById('bh-price')?.value || 0);
+                if (from === to) { pushNotif('Pick different districts', 'Origin and destination should be different.', 'error', true); return; }
+                const updated = saveBackhaul({
+                  from, to, date, price_mwk: price,
+                  vehicle: (typeof vehicleType !== 'undefined' && vehicleType) || 'Truck',
+                  fleet: (typeof businessName !== 'undefined' && businessName) || 'Verified Mover',
+                  phone: (typeof moverPhone !== 'undefined' && moverPhone) || '',
+                });
+                if (typeof setBackhauls === 'function') setBackhauls(updated);
+                pushNotif('Backhaul Posted!', `${from} → ${to} return-load discount is now live.`, 'success', true);
+              }}
+              className="w-full py-2.5 rounded-full bg-[#F59E51] text-[#1A0426] text-xs font-extrabold active:scale-95 dd-spring"
+            >
+              Post Return-Load Deal
+            </button>
+          </div>
           <div className="dd-surface rounded-[26px] p-5 space-y-3">
             <h3 className="font-display text-lg font-bold">Incoming Move Requests ({moverBookings.length})</h3>
             {moverBookings.length === 0 ? (
