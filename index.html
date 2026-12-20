@@ -388,6 +388,18 @@
       40%, 80% { transform: translateX(8px); }
     }
     .dd-shake { animation: ddShake 0.42s ease-in-out; }
+    @keyframes ddMarquee {
+      0% { transform: translateX(0%); }
+      100% { transform: translateX(-50%); }
+    }
+    .dd-marquee-track {
+      display: flex;
+      width: max-content;
+      animation: ddMarquee 22s linear infinite;
+    }
+    .dd-marquee-wrap:hover .dd-marquee-track {
+      animation-play-state: paused;
+    }
 
   </style>
 </head>
@@ -808,18 +820,83 @@
     
     // Regional phone validator: MW +265, ZM +260, MZ +258, TZ +255 (strict digits, max 10)
     const REGIONAL_CODES = [
-      { code: '+265', label: 'Malawi (+265)' },
-      { code: '+260', label: 'Zambia (+260)' },
-      { code: '+258', label: 'Mozambique (+258)' },
-      { code: '+255', label: 'Tanzania (+255)' },
+      {
+        code: '+265', short: 'MW', label: 'Malawi (+265)',
+        prefixes: ['99', '98', '88', '89', '31'],
+        networks: { '99': 'Airtel', '98': 'Airtel', '88': 'TNM', '89': 'TNM', '31': 'Access' },
+        example: '999123456'
+      },
+      {
+        code: '+260', short: 'ZM', label: 'Zambia (+260)',
+        prefixes: ['97', '96', '95', '77', '76', '75'],
+        networks: { '97': 'Airtel', '96': 'MTN', '95': 'Zamtel', '77': 'Airtel', '76': 'MTN', '75': 'Zamtel' },
+        example: '977123456'
+      },
+      {
+        code: '+258', short: 'MZ', label: 'Mozambique (+258)',
+        prefixes: ['82', '83', '84', '85', '86', '87'],
+        networks: { '82': 'Tmcel', '83': 'Tmcel', '84': 'Vodacom', '85': 'Vodacom', '86': 'Movitel', '87': 'Movitel' },
+        example: '841234567'
+      },
+      {
+        code: '+255', short: 'TZ', label: 'Tanzania (+255)',
+        prefixes: ['61', '62', '65', '67', '68', '69', '71', '74', '75', '76', '78', '79'],
+        networks: { '61': 'Halotel', '62': 'Halotel', '65': 'Tigo', '67': 'Tigo', '68': 'Airtel', '69': 'Airtel', '71': 'Tigo', '74': 'Vodacom', '75': 'Vodacom', '76': 'Vodacom', '78': 'Airtel', '79': 'Airtel' },
+        example: '754123456'
+      },
     ];
+    function sanitizePhone9(val) {
+      let d = String(val || '').replace(/\D/g, '');
+      if (d.startsWith('0')) d = d.slice(1);
+      return d.slice(0, 9);
+    }
     function sanitizePhone10(val) {
       return String(val || '').replace(/\D/g, '').slice(0, 10);
     }
+    function parseRegionalPhone(raw) {
+      const s = String(raw || '').trim();
+      for (const c of REGIONAL_CODES) {
+        if (s.startsWith(c.code)) {
+          return { cc: c.code, digits: sanitizePhone9(s.slice(c.code.length)) };
+        }
+        const rawCode = c.code.slice(1);
+        if (s.replace(/\D/g, '').startsWith(rawCode) && s.replace(/\D/g, '').length > 9) {
+          return { cc: c.code, digits: sanitizePhone9(s.replace(/\D/g, '').slice(rawCode.length)) };
+        }
+      }
+      return { cc: '+265', digits: sanitizePhone9(s) };
+    }
+    function validateRegionalNetworkPhone(cc, digitsRaw) {
+      const meta = REGIONAL_CODES.find((c) => c.code === cc) || REGIONAL_CODES[0];
+      const d = sanitizePhone9(digitsRaw);
+      if (!d) return { ok: false, error: '', network: '', full: cc };
+      const p2 = d.slice(0, 2);
+      if (d.length >= 2 && !meta.prefixes.includes(p2)) {
+        return {
+          ok: false,
+          error: `Invalid ${meta.short} prefix "${p2}". Valid: ${meta.prefixes.join(', ')}`,
+          network: '',
+          full: `${meta.code}${d}`
+        };
+      }
+      if (d.length < 9) {
+        return {
+          ok: false,
+          error: `Enter exactly 9 digits (${d.length}/9) after ${meta.code}`,
+          network: meta.networks[p2] || '',
+          full: `${meta.code}${d}`
+        };
+      }
+      return {
+        ok: true,
+        error: '',
+        network: meta.networks[p2] || '',
+        full: `${meta.code}${d}`
+      };
+    }
     function isValidRegionalPhone(val) {
-      const s = String(val || '').trim();
-      const digits = s.replace(/\D/g, '');
-      return /^(265|260|258|255)/.test(digits) && digits.length >= 10 && digits.length <= 13;
+      const parsed = parseRegionalPhone(val);
+      return validateRegionalNetworkPhone(parsed.cc, parsed.digits).ok;
     }
 
     const DD_DEFAULT_FLAGS = {
@@ -4074,6 +4151,37 @@
                 )}
               </div>
             </div>
+                      {broadcast && !broadcastDismissed && (
+              <div className={`dd-marquee-wrap w-full border-t border-white/15 text-white overflow-hidden flex items-center gap-2 px-3 py-1.5 ${
+                broadcast.style === 'maintenance'
+                  ? 'bg-gradient-to-r from-[#7F1D1D] via-[#B45309] to-[#7F1D1D]'
+                  : broadcast.style === 'promo'
+                  ? 'bg-gradient-to-r from-[#2E1065] via-[#6D28D9] to-[#D97706]'
+                  : 'bg-gradient-to-r from-[#1E1B4B] via-[#4C1D95] to-[#0F766E]'
+              }`}>
+                <span className="w-2 h-2 rounded-full bg-[#FCD34D] animate-pulse shrink-0" />
+                <div className="flex-1 overflow-hidden min-w-0">
+                  <div className="dd-marquee-track text-[11px] font-bold tracking-wide whitespace-nowrap">
+                    <span className="pr-12">
+                      <span className="text-[#FCD34D] font-extrabold uppercase mr-1.5">{broadcast.title}:</span>
+                      {broadcast.message}
+                    </span>
+                    <span className="pr-12" aria-hidden="true">
+                      <span className="text-[#FCD34D] font-extrabold uppercase mr-1.5">{broadcast.title}:</span>
+                      {broadcast.message}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setBroadcastDismissed(true)}
+                  aria-label="Hide banner"
+                  className="shrink-0 w-6 h-6 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center justify-center"
+                >
+                  ×
+                </button>
+              </div>
+            )}
           </header>
 
           {/* Pull-to-refresh pill */}
@@ -4647,7 +4755,7 @@
                       No movers based in <strong>{moveFromCity !== 'All Cities' ? moveFromCity : moveToCity}</strong> yet — showing available movers from other Malawi cities.
                     </div>
                   )}
-                  {backhauls.length > 0 && (
+                  {flags.backhaul && backhauls.length > 0 && (
                     <div className="mb-3 rounded-[22px] p-3.5 bg-gradient-to-r from-[#2E1065] to-[#5B21B6] text-white space-y-2 shadow-lg">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#FCD34D]">Discounted Return Loads</span>
@@ -4967,6 +5075,7 @@
                     />
                   ) : viewProfile?.account_type === 'mover' ? (
                     <MoverWorkspace
+                      flags={flags}
                       firstName={firstName}
                       authUser={authUser}
                       profile={viewProfile}
@@ -5111,27 +5220,7 @@
           )}
 
           {/* BIN / HIDDEN LISTINGS SHEET (Local, Zero SQL) */}
-          {broadcast && !broadcastDismissed && (
-            <div className="fixed top-2 left-2 right-2 z-[55] max-w-2xl mx-auto">
-              <div className={`dd-broadcast-banner rounded-2xl px-4 py-2.5 shadow-2xl border flex items-center justify-between gap-3 text-white ${
-                broadcast.style === 'maintenance'
-                  ? 'bg-gradient-to-r from-[#7F1D1D] via-[#B45309] to-[#7F1D1D] border-[#FCD34D]/50'
-                  : broadcast.style === 'promo'
-                  ? 'bg-gradient-to-r from-[#2E1065] via-[#6D28D9] to-[#D97706] border-[#FCD34D]/60'
-                  : 'bg-gradient-to-r from-[#1E1B4B] via-[#4C1D95] to-[#0F766E] border-white/25'
-              }`}>
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#FCD34D] animate-ping shrink-0" />
-                  <div className="min-w-0">
-                    <div className="text-[11px] font-extrabold tracking-wide uppercase text-[#FCD34D] truncate">{broadcast.title}</div>
-                    <div className="text-[11.5px] leading-tight text-white/95 line-clamp-2">{broadcast.message}</div>
-                  </div>
-                </div>
-                <button type="button" onClick={() => setBroadcastDismissed(true)} className="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-xs font-bold shrink-0">✕</button>
-              </div>
-            </div>
-          )}
-          {/* ZERO-COST ADMIN MONITOR COMMAND CENTER */}
+                    {/* ZERO-COST ADMIN MONITOR COMMAND CENTER */}
           {showAdminMonitor && (() => {
             const sigs = readAdminSignals();
             const dayAgo = Date.now() - 86400000;
@@ -5306,7 +5395,10 @@
                             saveBroadcastBanner(obj); setBroadcast(obj); setBroadcastDismissed(false); setAdminMonitorTick((t) => t + 1);
                             pushNotif('Banner Live!', 'Animated broadcast banner is now visible.', 'success');
                           }} className="flex-1 py-2 rounded-full bg-[#3A0353] text-white dark:bg-[#F59E51] dark:text-[#1A0426] text-[11px] font-extrabold">Publish Banner</button>
-                          <button type="button" onClick={() => { saveBroadcastBanner(null); setBroadcast(null); setAdminMonitorTick((t) => t + 1); }} className="px-4 py-2 rounded-full dd-surface text-[11px] font-bold">Clear</button>
+                          {broadcast && broadcastDismissed && (
+                            <button type="button" onClick={() => { setBroadcastDismissed(false); pushNotif('Banner Shown', 'The broadcast ticker is visible again.', 'success'); }} className="px-3.5 py-2 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold">Re-show</button>
+                          )}
+                          <button type="button" onClick={() => { saveBroadcastBanner(null); setBroadcast(null); setBroadcastDismissed(false); setAdminMonitorTick((t) => t + 1); }} className="px-4 py-2 rounded-full dd-surface text-[11px] font-bold">Clear</button>
                         </div>
                       </div>
                       <div className="dd-surface-alt rounded-2xl p-3.5 space-y-2">
@@ -7281,12 +7373,21 @@
     }
 
     function MoverWorkspace({
-      setBackhauls, firstName, authUser, profile, movers, bookings, onRefresh, onUpdateBookingStatus, onOpenPass, onLogout, darkMode, setDarkMode, pushNotif
+      flags: flagsProp, setBackhauls, firstName, authUser, profile, movers, bookings, onRefresh, onUpdateBookingStatus, onOpenPass, onLogout, darkMode, setDarkMode, pushNotif
     }) {
+      const flags = flagsProp || getFeatureFlags();
+      const [moverTab, setMoverTab] = useState('fleet'); // fleet | verify | requests
       const myMover = movers.find((m) => m.user_id === authUser?.id || (profile?.phone && m.phone === profile.phone));
+      const initPhone = parseRegionalPhone(myMover?.phone || profile?.phone || '+265');
       const [companyName, setCompanyName] = useState(myMover?.company_name || '');
       const [driverName, setDriverName] = useState(myMover?.driver_name || profile?.full_name || '');
-      const [phone, setPhone] = useState(myMover?.phone || profile?.phone || '+265');
+      const [phoneCC, setPhoneCC] = useState(initPhone.cc);
+      const [phoneDigits, setPhoneDigits] = useState(initPhone.digits);
+      const phoneCheck = validateRegionalNetworkPhone(phoneCC, phoneDigits);
+      const phone = phoneCheck.full;
+      const [podCC, setPodCC] = useState('+265');
+      const [podDigits, setPodDigits] = useState('');
+      const podPhoneCheck = validateRegionalNetworkPhone(podCC, podDigits);
       const [moverCity, setMoverCity] = useState(myMover?.city || profile?.city || 'Lilongwe');
       const initCat = VEHICLE_CATEGORIES.find((c) => (myMover?.vehicle_type || '').startsWith(c)) || VEHICLE_CATEGORIES[0];
       const [vehicleCat, setVehicleCat] = useState(initCat);
@@ -7309,7 +7410,7 @@
       const [plateOcr, setPlateOcr] = useState('none');
       const [plateFresh, setPlateFresh] = useState('unknown');
       const [showFleetTip, setShowFleetTip] = useState(false);
-      const moverBasicsDone = companyName.trim().length >= 2 && driverName.trim().length >= 2 && phone.replace(/\D/g, '').length >= 9 && Boolean(vehicleCat && vehicleModel) && Number(baseRateMwk) >= 1000 && Number(perKmRateMwk) >= 100;
+      const moverBasicsDone = companyName.trim().length >= 2 && driverName.trim().length >= 2 && phoneCheck.ok && Boolean(vehicleCat && vehicleModel) && Number(baseRateMwk) >= 1000 && Number(perKmRateMwk) >= 100;
       useEffect(() => {
         if (moverBasicsDone) {
           try { if (!localStorage.getItem('dd_seen_pof_tip_v1')) setShowFleetTip(true); } catch {}
@@ -7394,6 +7495,7 @@
         e.preventDefault();
         if (profile?.is_banned) { pushNotif('Account Suspended', 'Your account is suspended and cannot register or update vehicles.', 'error'); return; }
         if (!companyName.trim() || !driverName.trim()) return;
+        if (!phoneCheck.ok) { setMoverTab('fleet'); pushNotif('Invalid phone number', phoneCheck.error || 'Enter a valid 9-digit regional mobile number.', 'error'); return; }
         setBusy(true);
         // Upload private Proof-of-Fleet photos under <user_id>/fleet-proof/ (zero SQL required)
         if (authUser?.id && sb && (licenseFile || plateFile)) {
@@ -7482,13 +7584,35 @@
             </div>
           )}
 
-          <form onSubmit={submitMover} className="dd-surface rounded-[28px] p-6 space-y-3.5 text-sm mb-28">
+          <div className="grid grid-cols-3 gap-2 p-1.5 rounded-full dd-surface shadow-sm">
+            {[
+              ['fleet', 'Fleet'],
+              ['verify', 'Verification'],
+              ['requests', `Requests${moverBookings.length ? ` (${moverBookings.length})` : ''}`],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setMoverTab(id)}
+                className={`py-2 rounded-full text-xs font-extrabold transition-all dd-spring ${
+                  moverTab === id
+                    ? 'bg-[#3A0353] text-white dark:bg-[#F59E51] dark:text-[#1A0426] shadow'
+                    : 'opacity-70 hover:opacity-100'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <form onSubmit={submitMover} className={moverTab === 'requests' ? 'hidden' : 'dd-surface rounded-[28px] p-6 space-y-3.5 text-sm'}>
+            <div className={moverTab === 'fleet' ? 'space-y-3.5' : 'hidden'}>
             <h3 className="font-display text-lg font-bold">{myMover ? 'Update Vehicle & Rates (Re-triggers Approval)' : 'Register Your Moving Vehicle'}</h3>
             <DingDongProgressBar
               label="Mover Setup Progress"
               accent="emerald"
               steps={[
-                { label: 'Fleet & City', done: companyName.trim().length >= 2 && driverName.trim().length >= 2 && phone.replace(/\D/g, '').length >= 9 },
+                { label: 'Fleet & City', done: companyName.trim().length >= 2 && driverName.trim().length >= 2 && phoneCheck.ok },
                 { label: 'Vehicle', done: Boolean(vehicleCat && vehicleModel) },
                 { label: 'Rates', done: Number(baseRateMwk) >= 1000 && Number(perKmRateMwk) >= 100 },
                 { label: 'Proof', done: Boolean(licenseFile || plateFile) }
@@ -7504,8 +7628,35 @@
                 <input required placeholder="Driver Full Name" value={driverName} onChange={(e) => setDriverName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl dd-input" />
               </div>
               <div>
-                <label className="block text-[10px] font-bold opacity-65 uppercase mb-1">WhatsApp Phone</label>
-                <input required type="tel" inputMode="numeric" maxLength={10} placeholder="0999123456 (digits only)" value={phone} onChange={(e) => setPhone(sanitizePhone10(e.target.value))} className="w-full px-3.5 py-2.5 rounded-xl dd-input" />
+                <label className="block text-[10px] font-bold opacity-65 uppercase mb-1">WhatsApp Phone (9 digits)</label>
+                <div className="flex gap-1.5">
+                  <select
+                    value={phoneCC}
+                    onChange={(e) => setPhoneCC(e.target.value)}
+                    aria-label="Country code"
+                    className="px-2 py-2.5 rounded-xl dd-input text-xs font-extrabold shrink-0"
+                  >
+                    {REGIONAL_CODES.map((c) => (
+                      <option key={c.code} value={c.code}>{c.short} {c.code}</option>
+                    ))}
+                  </select>
+                  <input
+                    required
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={9}
+                    placeholder={(REGIONAL_CODES.find((c) => c.code === phoneCC) || REGIONAL_CODES[0]).example}
+                    value={phoneDigits}
+                    onChange={(e) => setPhoneDigits(sanitizePhone9(e.target.value))}
+                    className={`flex-1 min-w-0 px-3 py-2.5 rounded-xl dd-input text-xs ${phoneDigits && !phoneCheck.ok ? 'ring-2 ring-red-500/70' : ''}`}
+                  />
+                </div>
+                {phoneDigits && !phoneCheck.ok && (
+                  <div className="text-[10px] font-bold text-red-500 mt-1">{phoneCheck.error}</div>
+                )}
+                {phoneCheck.ok && (
+                  <div className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mt-1">Valid {phoneCheck.network} number · {phoneCheck.full}</div>
+                )}
               </div>
             </div>
             <div>
@@ -7541,6 +7692,22 @@
                 <label className="block text-[10px] font-bold opacity-65 uppercase mb-1">Helpers</label>
                 <input required type="number" min="0" max="10" value={helpersIncluded} onChange={(e) => setHelpersIncluded(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl dd-input" />
               </div>
+            </div>
+            <div className="pt-1 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setMoverTab('verify')}
+                className="px-4 py-2 rounded-full bg-emerald-600 text-white text-xs font-extrabold active:scale-95 dd-spring"
+              >
+                Next: Verification &rarr;
+              </button>
+            </div>
+            </div>
+
+            <div className={moverTab === 'verify' ? 'space-y-3' : 'hidden'}>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-display text-lg font-bold">Proof-of-Fleet Verification</h3>
+              <button type="button" onClick={() => setMoverTab('fleet')} className="text-[11px] font-bold opacity-75 hover:opacity-100">&larr; Edit Fleet</button>
             </div>
             <div className={`dd-surface-alt rounded-2xl p-3.5 space-y-2.5 border transition-all duration-300 ${
               moverBasicsDone
@@ -7633,9 +7800,11 @@
             <button disabled={busy} className="w-full py-3 rounded-full dd-plum-grad text-white font-bold active:scale-95 dd-spring">
               {busy ? 'Submitting...' : myMover ? 'Update & Submit for Approval' : 'Submit Vehicle for Admin Approval'}
             </button>
+            </div>
           </form>
 
 
+          {flags.backhaul && moverTab === 'requests' && (
           <div className="dd-surface rounded-[26px] p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div>
@@ -7678,7 +7847,9 @@
             </button>
           </div>
 
-          <div className="dd-surface rounded-[26px] p-5 space-y-3">
+          )}
+
+          <div className={moverTab === 'fleet' ? 'dd-surface rounded-[26px] p-5 space-y-3' : 'hidden'}>
             <div>
               <div className="text-[10px] font-extrabold uppercase tracking-widest text-[#F59E51]">Dispatch</div>
               <h3 className="font-display text-lg font-bold">7-Day Availability Calendar</h3>
@@ -7704,16 +7875,51 @@
             </div>
           </div>
 
-          <div className="dd-surface rounded-[26px] p-5 space-y-3">
+          {flags.receipts && (
+          <div className={moverTab === 'verify' ? 'dd-surface rounded-[26px] p-5 space-y-3' : 'hidden'}>
             <div>
-              <div className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">Closure • Receipt + Signature</div>
+              <div className="text-[10px] font-extrabold uppercase tracking-widest text-[#F59E51]">Closure · Receipt + Signature</div>
               <h3 className="font-display text-lg font-bold">Proof-of-Delivery Receipt</h3>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <input id="pod-name" placeholder="Recipient full name" className="dd-input rounded-xl px-3 py-2 text-xs" />
-              <input id="pod-phone" type="tel" inputMode="numeric" maxLength={10} placeholder="Phone (10 digits)" onChange={(e) => { e.target.value = sanitizePhone10(e.target.value); }} className="dd-input rounded-xl px-3 py-2 text-xs" />
+              <input id="pod-name" placeholder="Recipient full name" className="dd-input rounded-xl px-3 py-2 text-xs col-span-2" />
+              <div className="col-span-2 space-y-1">
+                <div className="flex gap-1.5">
+                  <select
+                    value={podCC}
+                    onChange={(e) => setPodCC(e.target.value)}
+                    aria-label="Recipient country code"
+                    className="dd-input rounded-xl px-2 py-2 text-xs font-extrabold shrink-0"
+                  >
+                    {REGIONAL_CODES.map((c) => (
+                      <option key={c.code} value={c.code}>{c.short} {c.code}</option>
+                    ))}
+                  </select>
+                  <input
+                    id="pod-phone"
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={9}
+                    placeholder={(REGIONAL_CODES.find((c) => c.code === podCC) || REGIONAL_CODES[0]).example}
+                    value={podDigits}
+                    onChange={(e) => setPodDigits(sanitizePhone9(e.target.value))}
+                    className={`flex-1 min-w-0 dd-input rounded-xl px-3 py-2 text-xs ${podDigits && !podPhoneCheck.ok ? 'ring-2 ring-red-500/70' : ''}`}
+                  />
+                </div>
+                {podDigits && !podPhoneCheck.ok && (
+                  <div className="text-[10px] font-bold text-red-500">{podPhoneCheck.error}</div>
+                )}
+              </div>
               <input id="pod-code" placeholder="Job Ref (e.g. MV-204)" className="dd-input rounded-xl px-3 py-2 text-xs" />
-              <input id="pod-amt" type="number" placeholder="Amount Paid (MWK)" className="dd-input rounded-xl px-3 py-2 text-xs" />
+              <input
+                id="pod-amt"
+                type="text"
+                inputMode="numeric"
+                maxLength={9}
+                placeholder="Amount Paid (MWK)"
+                onChange={(e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 9); }}
+                className="dd-input rounded-xl px-3 py-2 text-xs"
+              />
             </div>
             <input id="pod-items" placeholder="Route & items (e.g. Area 47 → Matawale, Bed + Fridge)" className="dd-input w-full rounded-xl px-3 py-2 text-xs" />
             <div className="flex flex-wrap gap-3 text-[10.5px] font-bold">
@@ -7738,7 +7944,7 @@
               <button type="button" onClick={() => {
                 const sig = document.getElementById('pod-canvas');
                 const nm = document.getElementById('pod-name')?.value?.trim() || 'Recipient';
-                const ph = document.getElementById('pod-phone')?.value?.trim() || '—';
+                const ph = (podDigits ? `${podCC}${podDigits}` : '—');
                 const ref = document.getElementById('pod-code')?.value?.trim() || `MV-${Math.floor(100 + Math.random() * 899)}`;
                 const amt = Number(document.getElementById('pod-amt')?.value || 0);
                 const items = document.getElementById('pod-items')?.value?.trim() || 'Relocation move';
@@ -7780,9 +7986,12 @@
             </div>
           </div>
 
+          )}
+
+          {flags.liveEta && moverTab === 'requests' && (
           <div className="dd-surface rounded-[26px] p-5 space-y-3">
-            <div className="text-[10px] font-extrabold uppercase tracking-widest text-[#F59E51]">Experimental Tools</div>
-            <h3 className="font-display text-lg font-bold">Load-Sizer &amp; Live ETA</h3>
+            <div className="text-[10px] font-extrabold uppercase tracking-widest text-[#F59E51]">Tracking Tool</div>
+            <h3 className="font-display text-lg font-bold">Live ETA Share</h3>
             <div className="flex gap-2 flex-wrap">
               <button type="button" onClick={() => {
                 const msg = encodeURIComponent(`Hi! Your DingDong mover has departed and ETA is ~35 mins. Track updates via WhatsApp. dingdongmw.online`);
@@ -7791,7 +8000,9 @@
             </div>
           </div>
 
-          <div className="dd-surface rounded-[26px] p-5 space-y-3">
+          )}
+
+          <div className={moverTab === 'requests' ? 'dd-surface rounded-[26px] p-5 space-y-3' : 'hidden'}>
             <h3 className="font-display text-lg font-bold">Incoming Move Requests ({moverBookings.length})</h3>
             {moverBookings.length === 0 ? (
               <div className="text-xs opacity-70 py-4">No relocation bookings yet.</div>
@@ -8986,6 +9197,14 @@
       const [agreedTerms, setAgreedTerms] = useState(false);
       const turnstileRef = useRef(null);
       const turnstileWidgetId = useRef(null);
+      const authCardRef = useRef(null);
+      const triggerShake = () => {
+        const el = authCardRef.current;
+        if (!el) return;
+        el.classList.remove('dd-shake');
+        void el.offsetWidth;
+        el.classList.add('dd-shake');
+      };
 
       const resetTurnstile = () => {
         setCaptchaToken('');
@@ -9002,6 +9221,7 @@
       const showAuthErr = (title, msg) => {
         setAuthInfo('');
         setAuthError(msg ? `${title}: ${msg}` : title);
+        triggerShake();
         pushNotif(title, msg || '', 'error');
       };
 
@@ -9734,6 +9954,12 @@
                 <div className="flex justify-center min-h-[65px] overflow-hidden">
                   <div ref={turnstileRef} className="w-full" />
                 </div>
+                {TURNSTILE_SITE_KEY && !captchaToken && captchaState !== 'error' && captchaState !== 'expired' && (
+                  <div className="flex items-center justify-between px-1 text-[10.5px] opacity-75">
+                    <span>Waiting for security check...</span>
+                    <button type="button" onClick={() => { setAuthError(''); resetTurnstile(); }} className="font-extrabold underline hover:opacity-100">Reload check</button>
+                  </div>
+                )}
                 {(captchaState === 'error' || captchaState === 'expired') && (
                   <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-[11px]">
                     <span className="font-semibold text-amber-700 dark:text-amber-300">
@@ -9782,8 +10008,10 @@
                   <div className="space-y-2 pt-1">
                     <button
                       type="submit"
-                      disabled={busy}
-                      className={`w-full py-2.5 px-4 rounded-2xl text-sm font-extrabold shadow-lg active:scale-[0.98] dd-spring ${darkMode ? 'dd-amber-grad text-[#1A0426]' : 'dd-plum-grad text-white'}`}
+                      disabled={busy || (Boolean(TURNSTILE_SITE_KEY) && !captchaToken)}
+                      className={`w-full py-2.5 px-4 rounded-2xl text-sm font-extrabold shadow-lg active:scale-[0.98] dd-spring transition-opacity ${
+                        busy || (Boolean(TURNSTILE_SITE_KEY) && !captchaToken) ? 'opacity-50 cursor-not-allowed' : ''
+                      } ${darkMode ? 'dd-amber-grad text-[#1A0426]' : 'dd-plum-grad text-white'}`}
                     >
                       {busy ? 'Please wait...' : (mode === 'login' ? 'Log in' : 'Create Account')}
                     </button>
@@ -11159,7 +11387,7 @@
 
       return (
         <div className="fixed inset-0 z-[80] bg-[#0D0417]/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
-          <form onSubmit={handleSubmit} className="dd-surface rounded-t-[28px] sm:rounded-[28px] max-w-lg w-full p-5 sm:p-6 space-y-3.5 text-xs shadow-2xl dd-sheet max-h-[92vh] overflow-y-auto">
+          <form ref={authCardRef} onSubmit={handleSubmit} className="dd-surface rounded-t-[28px] sm:rounded-[28px] max-w-lg w-full p-5 sm:p-6 space-y-3.5 text-xs shadow-2xl dd-sheet max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between gap-2">
               <h3 className="font-display text-lg font-extrabold">Edit House Details</h3>
               <button type="button" onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-full dd-surface-alt flex items-center justify-center">
