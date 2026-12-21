@@ -1,17 +1,17 @@
-const CACHE_NAME = 'dingdong-mw-v40.41-ivory-cachebust-rounded';
+const CACHE_NAME = 'dingdong-mw-v40.42-audit-fixes';
 const CDN_CACHE = 'dingdong-cdn-v1';
 const APP_SHELL = [
   './',
   './index.html',
   './welcome-poster.jpg',
-  './manifest.json',
-  './icon-192.png',
-  './icon-512.png',
-  './icon-monochrome-512.png',
+  './manifest.json?v=4041',
+  './icon-192.png?v=4041',
+  './icon-512.png?v=4041',
+  './icon-monochrome-512.png?v=4041',
   './badge-96.png',
-  './apple-touch-icon.png',
-  './favicon-32x32.png',
-  './favicon.ico',
+  './apple-touch-icon.png?v=4041',
+  './favicon-32x32.png?v=4041',
+  './favicon.ico?v=4041',
   './og-image.png',
   './dingo-mascot.png',
   './dingo-splash.png'
@@ -149,7 +149,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,
-      icon: './icon-192.png',
+      icon: './icon-192.png?v=4041',
       badge: './badge-96.png',
       tag: data.tag || 'dingdong-update',
       data: { url: data.url || './' }
