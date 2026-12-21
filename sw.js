@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dingdong-mw-v40.36-c4ping-fix';
+const CACHE_NAME = 'dingdong-mw-v40.38-sec-lockdown';
 const CDN_CACHE = 'dingdong-cdn-v1';
 const APP_SHELL = [
   './',
