@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dingdong-mw-v40.42-audit-fixes';
+const CACHE_NAME = 'dingdong-mw-v40.43-adminlabel-haptics';
 const CDN_CACHE = 'dingdong-cdn-v1';
 const APP_SHELL = [
   './',
