@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dingdong-mw-v40.60-checkbook-png-grants';
+const CACHE_NAME = 'dingdong-mw-v40.62-revoke-cancelled-isolate';
 const CDN_CACHE = 'dingdong-cdn-v1';
 const APP_SHELL = [
   './',
