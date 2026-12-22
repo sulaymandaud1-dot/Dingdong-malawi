@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dingdong-mw-v40.54-idempotent-logout';
+const CACHE_NAME = 'dingdong-mw-v40.55-ding-dropdown-gate';
 const CDN_CACHE = 'dingdong-cdn-v1';
 const APP_SHELL = [
   './',
