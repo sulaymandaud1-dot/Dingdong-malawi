@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dingdong-mw-v40.48-notif-header-draft-guard';
+const CACHE_NAME = 'dingdong-mw-v40.50-admin-audit';
 const CDN_CACHE = 'dingdong-cdn-v1';
 const APP_SHELL = [
   './',
