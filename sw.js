@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dingdong-mw-v40.52-vaults-handshakes';
+const CACHE_NAME = 'dingdong-mw-v40.54-idempotent-logout';
 const CDN_CACHE = 'dingdong-cdn-v1';
 const APP_SHELL = [
   './',
