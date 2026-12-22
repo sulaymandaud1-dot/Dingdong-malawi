@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dingdong-mw-v40.58-landlord-accept-rls';
+const CACHE_NAME = 'dingdong-mw-v40.60-checkbook-png-grants';
 const CDN_CACHE = 'dingdong-cdn-v1';
 const APP_SHELL = [
   './',
