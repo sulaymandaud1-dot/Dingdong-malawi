@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dingdong-mw-v40.62-revoke-cancelled-isolate';
+const CACHE_NAME = 'dingdong-mw-v40.63-landlord-app-ding-cancel';
 const CDN_CACHE = 'dingdong-cdn-v1';
 const APP_SHELL = [
   './',
