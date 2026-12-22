@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dingdong-mw-v40.46-ux-range-settings';
+const CACHE_NAME = 'dingdong-mw-v40.47-darkmode-logo-header';
 const CDN_CACHE = 'dingdong-cdn-v1';
 const APP_SHELL = [
   './',
