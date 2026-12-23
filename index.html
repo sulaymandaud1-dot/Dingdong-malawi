@@ -1183,14 +1183,14 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
         +    '</label>'
         +    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">'
         +      '<label style="display:grid;gap:4px;font-size:11px;font-weight:800;">Your Role *'
-        +        '<select id="dd-la-role" style="padding:10px 10px;border-radius:12px;border:1px solid #d7cde2;font-size:13px;background:#fff;">'
+        +        '<select id="dd-la-role" style="padding:10px 10px;border-radius:12px;border:1px solid var(--sh-border,#d7cde2);font-size:13px;background:var(--sh-bg,#fff);color:var(--sh-ink,#1A0426);">'
         +          '<option value="Property Owner">Property Owner</option>'
         +          '<option value="Caretaker">Caretaker</option>'
         +          '<option value="Authorized Agent">Authorized Agent</option>'
         +        '</select>'
         +      '</label>'
         +      '<label style="display:grid;gap:4px;font-size:11px;font-weight:800;">City *'
-        +        '<select id="dd-la-city" style="padding:10px 10px;border-radius:12px;border:1px solid #d7cde2;font-size:13px;background:#fff;">'
+        +        '<select id="dd-la-city" style="padding:10px 10px;border-radius:12px;border:1px solid var(--sh-border,#d7cde2);font-size:13px;background:var(--sh-bg,#fff);color:var(--sh-ink,#1A0426);">'
         +          '<option value="Zomba">Zomba</option>'
         +          '<option value="Lilongwe">Lilongwe</option>'
         +          '<option value="Blantyre">Blantyre</option>'
@@ -1205,7 +1205,7 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
         +        '<input id="dd-la-area" required maxlength="100" value="'+esc(p.primary_area||"")+'" placeholder="e.g. Malosa, Matawale" style="padding:10px 12px;border-radius:12px;border:1px solid #d7cde2;font-size:13px;outline:none;"/>'
         +      '</label>'
         +      '<label style="display:grid;gap:4px;font-size:11px;font-weight:800;">Units *'
-        +        '<select id="dd-la-units" style="padding:10px 10px;border-radius:12px;border:1px solid #d7cde2;font-size:13px;background:#fff;">'
+        +        '<select id="dd-la-units" style="padding:10px 10px;border-radius:12px;border:1px solid var(--sh-border,#d7cde2);font-size:13px;background:var(--sh-bg,#fff);color:var(--sh-ink,#1A0426);">'
         +          '<option value="1">1</option>'
         +          '<option value="2-4">2-4</option>'
         +          '<option value="5-10">5-10</option>'
@@ -1231,7 +1231,20 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
       var close=function(){wrap.remove()};
       document.getElementById("dd-la-close").onclick=close;
       wrap.addEventListener("click",function(ev){if(ev.target===wrap)close()});
-      document.getElementById("dd-la-form").onsubmit=async function(ev){
+      (function(){
+      var laSub=document.getElementById("dd-la-submit");
+      var laName=document.getElementById("dd-la-name");
+      var laPhone=document.getElementById("dd-la-phone");
+      var laArea=document.getElementById("dd-la-area");
+      function syncLaBtn(){
+        if(!laSub)return;
+        var ok=!!(laName&&laName.value.trim()&&laPhone&&laPhone.value.trim().length>=7&&laArea&&laArea.value.trim());
+        laSub.disabled=!ok;
+      }
+      [laName,laPhone,laArea].forEach(function(el){if(el){el.addEventListener("input",syncLaBtn);el.addEventListener("change",syncLaBtn)}});
+      syncLaBtn();
+    })();
+    document.getElementById("dd-la-form").onsubmit=async function(ev){
         ev.preventDefault();
         var btn=document.getElementById("dd-la-submit");
         var st=document.getElementById("dd-la-status");
@@ -1264,7 +1277,7 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
           st.textContent="Application sent! Admin has been notified and will review your request.";
           pushNotif&&pushNotif("Application Sent!","Admin received your Landlord verification request and will review it soon.","success",!0);
           onDone&&onDone();
-          setTimeout(close,1400);
+          setTimeout(function(){close();if(window.__ddReturnToStudentHubAfterLA){window.__ddReturnToStudentHubAfterLA=false;if(typeof window.__openStudentHub==="function")window.__openStudentHub("roommate");}},1400);
         }catch(err){
           var msg=(err&&err.message)||"Could not submit application.";
           st.style.display="block";st.style.background="#fee2e2";st.style.color="#991b1b";
@@ -1635,6 +1648,8 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
     posts:[],
     allCounts:{hostel:0,roommate:0,ogula:0},
     loading:false,
+    loadError:"",
+
     adminOpen:false,
     adminTab:"all",
     adminPosts:[],
@@ -1882,7 +1897,7 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
       ".dd-sh-btn-gold{min-height:44px;border:none;border-radius:14px;padding:10px 16px;font-size:12.5px;font-weight:900;background:linear-gradient(135deg,#FCE895,#F2CB57);color:#1A0426;cursor:pointer;box-shadow:0 6px 18px rgba(242,203,87,.26);transition:transform .12s ease}",
       ".dd-sh-btn-gold:active{transform:scale(.97)}",
       ".dd-sh-btn-plum{min-height:44px;border:none;border-radius:14px;padding:10px 16px;font-size:12.5px;font-weight:900;background:linear-gradient(135deg,#3A0353,#612082);color:#fff;cursor:pointer;transition:transform .12s ease}",
-      ".dd-sh-btn-plum:active{transform:scale(.97)}",
+      ".dd-sh-btn-plum:active{transform:scale(.97)}",".dd-sh-btn-plum:disabled,.dd-sh-btn-gold:disabled,#dd-la-submit:disabled{opacity:.42;cursor:not-allowed;filter:grayscale(.22);box-shadow:none;transform:none}",
       ".dd-sh-btn-ghost{min-height:44px;border:1px solid var(--sh-border);border-radius:14px;padding:10px 14px;font-size:12.5px;font-weight:800;background:transparent;color:var(--sh-ink);cursor:pointer}",
       ".dd-sh-btn-danger{min-height:44px;border:none;border-radius:14px;padding:10px 14px;font-size:12.5px;font-weight:900;background:#B91C1C;color:#fff;cursor:pointer}",
       ".dd-sh-bnav{position:fixed;left:12px;right:12px;bottom:10px;z-index:89;max-width:520px;margin:0 auto;background:rgba(255,255,255,.94);backdrop-filter:blur(16px);border:1px solid var(--sh-border);border-radius:24px;padding:6px;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;box-shadow:0 16px 40px rgba(26,4,38,.2)}",
@@ -2010,7 +2025,7 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
         +'<div class="dd-sh-grab"></div>'
         +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">'
         +'  <div><div style="font-size:10px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:#B48A18">Explore &amp; Filter</div><h2 style="margin:0;font-size:19px;font-weight:900">Find Your Campus Vibe</h2></div>'
-        +'  <button type="button" id="dd-sh-flt-close" class="dd-sh-btn-ghost" style="min-height:40px;padding:6px 12px">Close</button>'
+        +'  <button type="button" id="dd-sh-flt-close" class="dd-sh-btn-ghost" style="min-height:44px;padding:6px 12px">Close</button>'
         +'</div>'
         +'<div style="font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.06em;color:var(--sh-muted);margin-bottom:8px">Jump to University</div>'
         +'<div class="dd-sh-campus-grid" style="margin-bottom:16px">'
@@ -2103,14 +2118,14 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
       +'<div class="dd-sh-grab"></div>'
       +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">'
       +'  <div><div style="font-size:10.5px;font-weight:900;text-transform:uppercase;color:#B48A18">Student Profile &amp; Settings</div><div style="font-size:18px;font-weight:900">'+esc(prof.full_name||user.email||"Student")+'</div></div>'
-      +'  <button type="button" id="dd-sh-acc-close" class="dd-sh-btn-ghost" style="min-height:40px;padding:6px 12px">Close</button>'
+      +'  <button type="button" id="dd-sh-acc-close" class="dd-sh-btn-ghost" style="min-height:44px;padding:6px 12px">Close</button>'
       +'</div>'
       +'<div class="dd-sh-post" style="margin-bottom:12px">'
       +'  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">'
       +'    <strong style="font-size:13px">Malawi Student Verification</strong>'
       +'    <span class="dd-sh-badge '+(uniOk?"dd-sh-badge-ok":"dd-sh-badge-wait")+'">'+(uniOk?"Uni Email Detected":"ID Check Needed")+'</span>'
       +'  </div>'
-      +'  <p style="font-size:12px;color:var(--sh-muted);margin:0 0 10px">Global SheerID does not cover most Malawian colleges. Upload your Student ID photo into our private encrypted vault (<code>private-proofs</code>) so only Admin sees it—never other users.</p>'
+      +'  <p style="font-size:12px;color:var(--sh-muted);margin:0 0 10px">Upload a clear photo of your Student ID. Only DingDong Admin can view it to verify your account — it is never shown publicly.</p>'
       +'  <form id="dd-sh-id-form" style="display:flex;flex-direction:column;gap:8px">'
       +'    <input class="dd-sh-inp" name="reg_no" placeholder="Student Reg / ID Number (kept private)" aria-label="Student ID number">'
       +'    <label class="dd-sh-dropzone" id="dd-sh-id-dz">'
@@ -2118,7 +2133,7 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
       +'      <strong style="font-size:12px">Upload Student ID Card (JPG / PNG / WebP)</strong>'
       +'      <span id="dd-sh-id-name" style="font-size:11px;color:var(--sh-muted)">Stored privately — never shown publicly</span>'
       +'    </label>'
-      +'    <button type="submit" class="dd-sh-btn-plum">Submit ID for Admin Review</button>'
+      +'    <button type="submit" id="dd-sh-id-submit" class="dd-sh-btn-plum" disabled>Submit ID for Admin Review</button>'
       +'  </form>'
       +'</div>'
       +'<div class="dd-sh-post" style="margin-bottom:12px">'
@@ -2143,6 +2158,7 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
       var f=e.target.files&&e.target.files[0];
       state.idProofFile=f||null;
       document.getElementById("dd-sh-id-name").textContent=f?(f.name+" ("+Math.round(f.size/1024)+" KB)"):"Stored privately — never shown publicly";
+      var idSub=document.getElementById("dd-sh-id-submit");if(idSub)idSub.disabled=!f;
     };
     document.getElementById("dd-sh-id-form").onsubmit=async function(ev){
       ev.preventDefault();
@@ -2196,7 +2212,7 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
       if(typeof window.__ddOpenLandlordApp==="function"){
         state.open=false;window.__ddStudentHubOpen=false;stopSync();
         var sh=document.getElementById("dd-student-hub-overlay");if(sh)sh.remove();
-        window.__ddOpenLandlordApp();
+        window.__ddReturnToStudentHubAfterLA=true;window.__ddOpenLandlordApp();
       }else{
         showToast("Switch to Normal Housing to submit a Landlord Application.");
       }
@@ -2224,7 +2240,7 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
           if(typeof window.__ddOpenLandlordApp==="function"){
             state.open=false;window.__ddStudentHubOpen=false;stopSync();
             var sh=document.getElementById("dd-student-hub-overlay");if(sh)sh.remove();
-            window.__ddOpenLandlordApp();
+            window.__ddReturnToStudentHubAfterLA=true;window.__ddOpenLandlordApp();
           }else{
             showToast("Switch to Normal Housing \u2192 Apply as Landlord.");
           }
@@ -2259,6 +2275,7 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
     var client=getSb();
     if(!client){state.loading=false;renderHubBody();return}
     state.loading=true;
+    state.loadError="";
     renderHubBody();
     try{
       var q=client.from("campus_posts_feed").select("*").eq("post_type",state.tab).order("created_at",{ascending:false}).limit(80);
@@ -2272,7 +2289,8 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
       });
       fetchCounts();
     }catch(err){
-      showToast("Could not load Student Hub: "+((err&&err.message)||"Offline"),true);
+      state.loadError=((err&&err.message)||"Connection issue — check your internet.");
+      showToast("Could not load Student Hub: "+state.loadError,true);
     }finally{
       state.loading=false;
       renderHubBody();
@@ -2399,21 +2417,17 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
       if(dateTo<utcToday){showToast("End date cannot be in the past (UTC).",true);return}
     }
     var hasBonda=fd.get("has_bonda")==="on";
-    var bondaFrom=String(fd.get("bonda_from")||"").trim();
-    var bondaTo=String(fd.get("bonda_to")||"").trim();
+    var bondaPos=String(fd.get("bonda_position")||"First").trim();
+    var bondaWks=Number(fd.get("bonda_weeks")||4);
+    if(bondaWks<1||bondaWks>4) bondaWks=4;
     var bondaExtra=String(fd.get("bonda_note")||"").trim();
-    if(hasBonda&&bondaFrom&&bondaTo&&bondaTo<bondaFrom){
-      showToast("Bonda end date must be on or after its start date.",true);return;
-    }
     var bondaSummary="";
     if(hasBonda){
-      var parts=[];
-      if(bondaFrom||bondaTo) parts.push("Bonda: "+(bondaFrom||"?")+" to "+(bondaTo||"?"));
-      if(bondaExtra) parts.push(bondaExtra);
-      bondaSummary=parts.join(" · ").slice(0,120);
+      var label=bondaPos+" "+bondaWks+(bondaWks===1?" week":" weeks");
+      bondaSummary=("Bonda: "+label+(bondaExtra?" · "+bondaExtra:"")).slice(0,120);
     }
     var roomTypeVal=String(fd.get("room_type")||"Single Room");
-    var genderVal=roomTypeVal==="Single Room"?"":String(fd.get("gender_pref")||"Same Gender Only");
+    var genderVal=String(fd.get("gender_pref")||(roomTypeVal==="Single Room"?"Female Only":"Same Gender Only"));
     var billingVal=String(fd.get("billing_period")||(state.tab==="ogula"?"stay":"month"));
     state.posting=true;
     var subBtn=form.querySelector('button[type="submit"]');
@@ -2450,6 +2464,7 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
       };
       var res=await client.from("campus_posts").insert(payload);
       if(res.error) throw res.error;
+      try{localStorage.removeItem("dd_sh_draft_v1")}catch(e){}
       state.showForm=false;
       state.uploadedFile=null;
       state.previewUrl=null;
@@ -2496,18 +2511,18 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
         ?'<option value="4 months">Per 4 months</option><option value="semester">Per semester</option><option value="stay">Total stay</option><option value="month">Per month</option><option value="2 months">Per 2 months</option><option value="3 months">Per 3 months</option><option value="6 months">Per 6 months</option>'
         :'<option value="month">Per month</option><option value="2 months">Per 2 months</option><option value="3 months">Per 3 months</option><option value="4 months">Per 4 months</option><option value="6 months">Per 6 months</option><option value="semester">Per semester</option><option value="stay">Total stay</option>')
       +'</select>'
-      +'<div class="dd-sh-grid-2" id="dd-sh-room-grid" style="display:grid;grid-template-columns:1fr;gap:8px">'
+      +'<div class="dd-sh-grid-2" id="dd-sh-room-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
       +'  <select id="dd-sh-room-type" class="dd-sh-inp" name="room_type" aria-label="Room type"><option value="Single Room">Single Room</option><option value="Shared Room">Shared Room</option><option value="Self-Contained">Self-Contained</option><option value="Bedspace">Bedspace</option></select>'
-      +'  <select id="dd-sh-gender-sel" class="dd-sh-inp" name="gender_pref" aria-label="Gender preference" style="display:none"><option>Female Only</option><option>Male Only</option><option>Same Gender Only</option><option>Any Gender</option></select>'
+      +'  <select id="dd-sh-gender-sel" class="dd-sh-inp" name="gender_pref" aria-label="Gender preference"><option>Female Only</option><option>Male Only</option></select>'
       +'</div>'
       +(isOgula
-        ?'<div class="dd-sh-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label style="font-size:11px;font-weight:800">From<input class="dd-sh-inp" style="margin-top:4px" type="date" name="date_from" required></label><label style="font-size:11px;font-weight:800">Until (UTC Auto-Expiry)<input class="dd-sh-inp" style="margin-top:4px" type="date" name="date_to" required></label></div>'
+        ?'<div class="dd-sh-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label style="font-size:11px;font-weight:800">From<input class="dd-sh-inp" style="margin-top:4px" type="date" name="date_from" required></label><label style="font-size:11px;font-weight:800">Until (auto-closes)<input class="dd-sh-inp" style="margin-top:4px" type="date" name="date_to" required></label></div>'
          +'<label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;cursor:pointer"><input type="checkbox" id="dd-sh-bonda-chk" name="has_bonda"> Includes Bonda (shared space)</label>'
          +'<div id="dd-sh-bonda-panel" class="dd-sh-bonda-box" style="display:none">'
-         +'  <div style="font-size:11px;font-weight:900;color:var(--sh-price)">Bonda Period Range</div>'
+         +'  <div style="font-size:11px;font-weight:900;color:var(--sh-price)">Bonda Period (1–4 Weeks)</div>'
          +'  <div class="dd-sh-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
-         +'    <label style="font-size:11px;font-weight:800">Bonda From<input class="dd-sh-inp" style="margin-top:4px" type="date" name="bonda_from"></label>'
-         +'    <label style="font-size:11px;font-weight:800">Bonda Until<input class="dd-sh-inp" style="margin-top:4px" type="date" name="bonda_to"></label>'
+         +'    <label style="font-size:11px;font-weight:800">When<select class="dd-sh-inp" style="margin-top:4px" name="bonda_position" aria-label="Bonda timing"><option value="First">First (start)</option><option value="Last">Last (end)</option></select></label>'
+         +'    <label style="font-size:11px;font-weight:800">Weeks<select class="dd-sh-inp" style="margin-top:4px" name="bonda_weeks" aria-label="Bonda duration"><option value="1">1 week</option><option value="2">2 weeks</option><option value="3">3 weeks</option><option value="4" selected>4 weeks</option></select></label>'
          +'  </div>'
          +'  <input class="dd-sh-inp" name="bonda_note" maxlength="80" placeholder="Bonda note (e.g. Share electricity &amp; water)" aria-label="Bonda note">'
          +'</div>'
@@ -2520,7 +2535,7 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
       +(state.previewUrl?'<img src="'+esc(state.previewUrl)+'" alt="Selected preview" style="width:100%;max-height:160px;object-fit:cover;border-radius:12px"><span style="font-size:11px;font-weight:800;color:#FCE895">Tap to replace photo</span>':'<span style="font-size:13px;font-weight:900">Tap to add photo from phone</span><span style="font-size:11px;color:var(--sh-muted)">JPG, PNG, or WebP — auto-compressed</span>')
       +'</label>'
       +'<textarea class="dd-sh-inp" name="about_note" rows="3" maxlength="220" placeholder="Safety &amp; key details (water, power, gate lock, study habits)"></textarea>'
-      +'<button type="submit" class="dd-sh-btn-plum">Publish Live</button>'
+      +'<button type="submit" id="dd-sh-pub-btn" class="dd-sh-btn-plum" disabled>Publish Live</button>'
       +'</form>';
   }
 
@@ -2579,6 +2594,20 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
     if(state.showForm) html+=renderFormHtml();
     if(state.loading){
       html+='<div class="dd-sh-post" style="text-align:center;padding:30px;font-size:13px;color:var(--sh-muted)">Loading live campus posts...</div>';
+    }else if(state.loadError){
+      html+='<div class="dd-sh-empty">'
+        +'<div class="dd-sh-empty-ico">'+svgIcon("sliders",24)+'</div>'
+        +'<div style="font-size:16.5px;font-weight:900;margin-bottom:6px">Could not load posts</div>'
+        +'<div style="font-size:12.5px;color:var(--sh-muted);max-width:290px;margin:0 auto 16px;line-height:1.45">'+esc(state.loadError)+'</div>'
+        +'<button type="button" id="dd-sh-retry-btn" class="dd-sh-btn-gold">Retry</button>'
+        +'</div>';
+    }else if(!filtered.length&&(state.search.trim()||activeFilterCount()>0)){
+      html+='<div class="dd-sh-empty">'
+        +'<div class="dd-sh-empty-ico">'+svgIcon("search",24)+'</div>'
+        +'<div style="font-size:16.5px;font-weight:900;margin-bottom:6px">No posts match your filters</div>'
+        +'<div style="font-size:12.5px;color:var(--sh-muted);max-width:290px;margin:0 auto 16px;line-height:1.45">Try widening your campus, city, or search text.</div>'
+        +'<button type="button" id="dd-sh-clear-filters" class="dd-sh-btn-gold">Clear Filters</button>'
+        +'</div>';
     }else if(!filtered.length){
       var emptyIcon=state.tab==="hostel"?svgIcon("home",26):state.tab==="ogula"?svgIcon("swap",26):svgIcon("users",26);
       var emptyTitle=state.tab==="hostel"?"No verified hostels yet":state.tab==="ogula"?"No active Ogula swaps right now":"Be the first to drop a roommate post";
@@ -2595,9 +2624,13 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
     body.innerHTML=html;
 
     var cancelBtn=document.getElementById("dd-sh-cancel-form");
-    if(cancelBtn) cancelBtn.onclick=function(){state.showForm=false;state.uploadedFile=null;state.previewUrl=null;renderHubBody()};
+    if(cancelBtn) cancelBtn.onclick=function(){try{localStorage.removeItem("dd_sh_draft_v1")}catch(e){}state.showForm=false;state.uploadedFile=null;state.previewUrl=null;renderHubBody()};
     var emptyCta=document.getElementById("dd-sh-empty-cta");
     if(emptyCta) emptyCta.onclick=handlePostClick;
+    var retryBtn=document.getElementById("dd-sh-retry-btn");
+    if(retryBtn) retryBtn.onclick=fetchPosts;
+    var clrBtn=document.getElementById("dd-sh-clear-filters");
+    if(clrBtn) clrBtn.onclick=function(){state.search="";state.city="All";state.campus="";state.genderFilter="All";state.sortBy="newest";openHub(state.tab)};
     var form=document.getElementById("dd-sh-form");
     if(form){
       form.onsubmit=submitPost;
@@ -2655,10 +2688,12 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
       var genderSel=document.getElementById("dd-sh-gender-sel");
       var roomGrid=document.getElementById("dd-sh-room-grid");
       function syncRoomGender(){
-        if(!roomSel||!genderSel||!roomGrid)return;
+        if(!roomSel||!genderSel)return;
+        var prev=genderSel.value;
         var isSingle=roomSel.value==="Single Room";
-        genderSel.style.display=isSingle?"none":"block";
-        roomGrid.style.gridTemplateColumns=isSingle?"1fr":"1fr 1fr";
+        var opts=isSingle?["Female Only","Male Only"]:["Female Only","Male Only","Same Gender Only","Any Gender"];
+        genderSel.innerHTML=opts.map(function(o){return '<option value="'+esc(o)+'">'+esc(o)+'</option>'}).join("");
+        genderSel.value=opts.indexOf(prev)!==-1?prev:opts[0];
       }
       if(roomSel){roomSel.onchange=syncRoomGender;syncRoomGender();}
       // 5) Bonda checkbox toggles Bonda period range panel
@@ -2669,6 +2704,56 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
           bondaPanel.style.display=bondaChk.checked?"flex":"none";
         };
       }
+      // 6) Keep Publish Live faded/disabled until required fields are valid
+      var pubBtn=document.getElementById("dd-sh-pub-btn");
+      function syncPubBtn(){
+        if(!pubBtn)return;
+        var tOk=!!(form.elements.title&&form.elements.title.value.trim());
+        var nOk=!!(form.elements.display_name&&form.elements.display_name.value.trim());
+        var phRaw=form.elements.whatsapp_phone?String(form.elements.whatsapp_phone.value||"").replace(/\D/g,"").replace(/^265/,"").replace(/^0/,""):"";
+        var pOk=phRaw.length===9;
+        var dOk=true;
+        if(state.tab==="ogula"){
+          dOk=!!(form.elements.date_from&&form.elements.date_from.value&&form.elements.date_to&&form.elements.date_to.value);
+        }
+        pubBtn.disabled=!(tOk&&nOk&&pOk&&dOk);
+      }
+      // 7) Autosave & restore form draft so tab switches / re-auth never lose typed work
+      var DRAFT_KEY="dd_sh_draft_v1";
+      var draftFields=["title","city","area","campus","price_mwk","billing_period","room_type","gender_pref","date_from","date_to","bonda_position","bonda_weeks","bonda_note","display_name","whatsapp_phone","private_student_id","about_note"];
+      try{
+        var saved=JSON.parse(localStorage.getItem(DRAFT_KEY)||"null");
+        if(saved&&saved._tab===state.tab){
+          draftFields.forEach(function(k){
+            if(saved[k]&&form.elements[k]){
+              form.elements[k].value=saved[k];
+              if(k==="city"){
+                var evCity=new Event("change");
+                form.elements[k].dispatchEvent(evCity);
+              }
+            }
+          });
+          if(saved.area&&form.elements.area) form.elements.area.value=saved.area;
+          if(saved.room_type&&typeof syncRoomGender==="function"){
+            syncRoomGender();
+            if(saved.gender_pref&&form.elements.gender_pref) form.elements.gender_pref.value=saved.gender_pref;
+          }
+          if(saved.has_bonda&&bondaChk&&bondaPanel){
+            bondaChk.checked=true;
+            bondaPanel.style.display="flex";
+          }
+        }
+      }catch(e){}
+      function saveDraft(){
+        try{
+          var d={_tab:state.tab,has_bonda:!!(bondaChk&&bondaChk.checked)};
+          draftFields.forEach(function(k){if(form.elements[k])d[k]=form.elements[k].value});
+          localStorage.setItem(DRAFT_KEY,JSON.stringify(d));
+        }catch(e){}
+      }
+      form.addEventListener("input",function(){syncPubBtn();saveDraft()});
+      form.addEventListener("change",function(){syncPubBtn();saveDraft()});
+      syncPubBtn();
     }
     var pf=document.getElementById("dd-sh-photo-file");
     if(pf) pf.onchange=function(e){
@@ -2795,13 +2880,8 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
       +'  <button type="button" role="tab" aria-selected="'+(state.tab==="ogula")+'" class="dd-sh-tab '+(state.tab==="ogula"?"active":"")+'" data-dd-sh-tab="ogula">Ogula</button>'
       +'</div>'
       +'</div>'
-      +'<div class="dd-sh-verify-bar">'
-      +'  <div style="display:flex;align-items:center;gap:10px;min-width:0">'
-      +'    <div style="width:36px;height:36px;border-radius:12px;background:rgba(247,215,116,.42);color:#1A0426;display:flex;align-items:center;justify-content:center;flex:0 0 auto">'+svgIcon("shield",18)+'</div>'
-      +'    <div style="min-width:0"><div style="font-size:12px;font-weight:900">Safety First: Verify Student ID</div><div style="font-size:11px;color:var(--sh-muted)">Private vault check protects campus members.</div></div>'
-      +'  </div>'
-      +'  <button type="button" id="dd-sh-verify-cta" class="dd-sh-btn-gold" style="min-height:40px;padding:6px 13px;flex:0 0 auto">Verify</button>'
-      +'</div>'
+      +'<div id="dd-sh-offline-bar" style="display:none;margin:10px 14px 0;padding:10px 13px;border-radius:14px;background:#7F1D1D;color:#FFF;font-size:12px;font-weight:800;text-align:center">You\'re offline — showing last loaded posts</div>'
+      +(function(){var st="";try{st=localStorage.getItem("dd_student_id_status_v1")||""}catch(e){}if(st==="pending")return '<div class="dd-sh-verify-bar"><div style="display:flex;align-items:center;gap:10px;min-width:0"><div style="width:36px;height:36px;border-radius:12px;background:rgba(52,211,153,.24);color:#14532D;display:flex;align-items:center;justify-content:center;flex:0 0 auto">'+svgIcon("shield",18)+'</div><div style="min-width:0"><div style="font-size:12px;font-weight:900">Student ID Submitted — Review Pending</div><div style="font-size:11px;color:var(--sh-muted)">Admin is reviewing your private ID upload.</div></div></div><span class="dd-sh-badge dd-sh-badge-wait" style="flex:0 0 auto">Pending</span></div>';return '<div class="dd-sh-verify-bar"><div style="display:flex;align-items:center;gap:10px;min-width:0"><div style="width:36px;height:36px;border-radius:12px;background:rgba(247,215,116,.42);color:#1A0426;display:flex;align-items:center;justify-content:center;flex:0 0 auto">'+svgIcon("shield",18)+'</div><div style="min-width:0"><div style="font-size:12px;font-weight:900">Safety First: Verify Student ID</div><div style="font-size:11px;color:var(--sh-muted)">Private check protects campus members.</div></div></div><button type="button" id="dd-sh-verify-cta" class="dd-sh-btn-gold" style="min-height:44px;padding:6px 13px;flex:0 0 auto">Verify</button></div>';})()
       +'<div class="dd-sh-toolbar">'
       +'  <button type="button" id="dd-sh-filter-btn" class="dd-sh-filter-trigger" aria-haspopup="dialog" aria-label="Open campus and filter picker">'
       +'    <span style="display:flex;align-items:center;gap:7px;min-width:0;overflow:hidden"><span style="color:var(--sh-price);display:flex">'+svgIcon("pin",16)+'</span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(fltLabel)+'</span></span>'
@@ -2830,7 +2910,7 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
     var signBtn=document.getElementById("dd-sh-signin-btn");
     if(signBtn) signBtn.onclick=function(){openGlobalAuth("login")};
     document.getElementById("dd-sh-bnav-acc").onclick=openAccountDrawer;
-    document.getElementById("dd-sh-verify-cta").onclick=openAccountDrawer;
+    var vCta=document.getElementById("dd-sh-verify-cta");if(vCta)vCta.onclick=openAccountDrawer;
     document.getElementById("dd-sh-filter-btn").onclick=openFilterSheet;
     document.getElementById("dd-sh-fab").onclick=handlePostClick;
     document.getElementById("dd-sh-search-inp").oninput=function(e){
@@ -2844,13 +2924,14 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
         openHub(state.tab);
       };
     });
+    var offBar=document.getElementById("dd-sh-offline-bar");if(offBar)offBar.style.display=navigator.onLine===false?"block":"none";
     startSync();
     fetchPosts();
   }
 
   document.addEventListener("keydown",function(e){
     if(e.key==="Escape"){
-      ["dd-sh-filter-sheet","dd-sh-account-modal","dd-sh-confirm"].forEach(function(id){
+      ["dd-sh-filter-sheet","dd-sh-account-modal","dd-sh-confirm","dd-la-backdrop"].forEach(function(id){
         var el=document.getElementById(id);if(el)el.remove();
       });
     }
@@ -2864,6 +2945,15 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
     syncPills();
     var __ddSyncTimer=setInterval(function(){if(document.visibilityState==="visible")syncPills()},2500);
     window.addEventListener("pagehide",function(){clearInterval(__ddSyncTimer);stopSync()});
+    function syncOnlineUi(){var ob=document.getElementById("dd-sh-offline-bar");if(ob)ob.style.display=navigator.onLine===false?"block":"none"}
+    window.addEventListener("online",function(){syncOnlineUi();if(state.open&&state.loadError)fetchPosts()});
+    window.addEventListener("offline",syncOnlineUi);
+    window.addEventListener("storage",function(ev){
+      if(ev.key==="dd_active_room_v1"){
+        if(ev.newValue==="housing"&&state.open){state.open=false;window.__ddStudentHubOpen=false;stopSync();var sh=document.getElementById("dd-student-hub-overlay");if(sh)sh.remove();}
+        else if(ev.newValue==="student"&&!state.open){openHub(state.tab||"roommate");}
+      }
+    });
     window.addEventListener("popstate",function(){
       var h=String(location.hash||"");
       if(h==="#/rooms"||h===""||h==="#/"||h==="#/home"){
