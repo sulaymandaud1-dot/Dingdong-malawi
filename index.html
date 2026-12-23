@@ -727,7 +727,7 @@ window.__ddIsMasterAdmin = function(u){
           left.style.cssText = "font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
           left.textContent = r.email || "";
           const right = document.createElement("span");
-          right.style.cssText = "font-size:9.5px;opacity:.65;margin-left:8px;flex-shrink:0;";
+          right.style.cssText = "font-size:9.5px;color:var(--sh-muted,#5D476A);margin-left:8px;flex-shrink:0;";
           right.textContent = r.full_name || "Account";
           btn.appendChild(left);
           btn.appendChild(right);
@@ -1161,15 +1161,15 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
       wrap.id="dd-la-backdrop";
       wrap.style.cssText="position:fixed;inset:0;z-index:9990;background:rgba(13,4,23,0.78);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto;";
       wrap.innerHTML=''
-        +'<div id="dd-la-card" style="width:100%;max-width:440px;background:#fff;color:#1A0426;border-radius:26px;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,0.4);border:2px solid rgba(245,158,81,0.45);font-family:inherit;max-height:92vh;overflow-y:auto;">'
+        +'<div id="dd-la-card" style="width:100%;max-width:440px;background:var(--sh-surface,#fff);color:var(--sh-ink,#1A0426);border-radius:26px;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,0.4);border:2px solid rgba(245,158,81,0.45);font-family:inherit;max-height:92vh;overflow-y:auto;">'
         +  '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">'
         +    '<div>'
         +      '<div style="font-size:10px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#804A8A;">Landlord Verification</div>'
         +      '<h3 style="margin:2px 0 0;font-size:20px;font-weight:900;line-height:1.2;">'+(isPend?"Application Under Review":"Apply to Become a Landlord")+'</h3>'
         +    '</div>'
-        +    '<button id="dd-la-close" type="button" style="width:32px;height:32px;border-radius:999px;border:none;background:#f3f0f7;color:#1A0426;font-weight:900;cursor:pointer;">✕</button>'
+        +    '<button id="dd-la-close" type="button" aria-label="Close landlord application" style="min-width:44px;min-height:44px;border-radius:999px;border:1px solid var(--sh-border,rgba(58,3,83,.13));background:var(--sh-bg,#f3f0f7);color:var(--sh-ink,#1A0426);font-weight:900;cursor:pointer;">✕</button>'
         +  '</div>'
-        +  '<div style="font-size:12px;line-height:1.45;background:#f6f1fa;border-radius:14px;padding:10px 12px;margin-bottom:14px;color:#3b204d;">'
+        +  '<div style="font-size:12px;line-height:1.45;background:var(--sh-bg,#f6f1fa);border-radius:14px;padding:10px 12px;margin-bottom:14px;color:var(--sh-ink,#3b204d);">'
         +    (isPend
               ?'Your application is already sent to Admin. You can update your details below if needed.'
               :'Fill in your details below so DingDong Admin can verify you. Your account stays a <strong>Tenant</strong> until approved.')
@@ -1481,7 +1481,7 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
         +'</div>';
 
       if(!rows.length){
-        html+='<div style="font-size:10.5px;opacity:.65;">No admins found.</div>';
+        html+='<div style="font-size:10.5px;color:var(--sh-muted,#5D476A);">No admins found.</div>';
       }else{
         rows.forEach(function(r){
           var isMaster=(r.email===MASTER);
@@ -1546,32 +1546,37 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
   window.addEventListener("pagehide",function(){clearInterval(__ddAdminsTimer)});
 })();
 </script>
-<script id="dd-student-hub-v4">
+<script id="dd-student-hub-v5">
 (function(){
-  if(window.__ddStudentHubV4)return;
-  window.__ddStudentHubV4=true;
+  if(window.__ddStudentHubV5) return;
+  window.__ddStudentHubV5 = true;
 
-  var DISTRICTS=["All","Zomba","Lilongwe","Blantyre","Mzuzu","Mangochi","Kasungu","Other"];
-  var TABS=[
-    {id:"hostel",label:"Hostels",empty:"No hostels posted yet",sub:"Student hostels & boarding rooms — separate from normal family houses."},
-    {id:"roommate",label:"Roommates",empty:"No roommate profiles yet",sub:"Find a compatible student to share rent near campus."},
-    {id:"ogula",label:"Ogula",empty:"No active Ogula swaps",sub:"Short-term allocation room swaps. Auto-hides when dates end or once marked taken."}
-  ];
+  var CITIES = ["All","Zomba","Lilongwe","Blantyre","Mzuzu","Mangochi","Kasungu"];
+  var ALLOWED_IMAGE_MIME = {"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
+  var EXT_TO_MIME = {jpg:"image/jpeg",png:"image/png",webp:"image/webp"};
+  var UNI_DOMAINS = ["@unima.ac.mw","@luanar.ac.mw","@mubas.ac.mw","@mzuni.ac.mw","@must.ac.mw","@kuhes.ac.mw"];
 
-  var state={
+  var state = {
     open:false,
-    adminOpen:false,
-    tab:"hostel",
-    city:"Zomba",
-    posts:[],
-    adminPosts:[],
-    adminFilter:"all",
-    loading:false,
-    adminLoading:false,
-    error:"",
-    posting:false,
+    tab:"roommate",
+    city:"All",
+    search:"",
+    genderFilter:"All",
     showForm:false,
+    posting:false,
     uploadedFile:null,
+    previewUrl:null,
+    idProofFile:null,
+    posts:[],
+    allCounts:{hostel:0,roommate:0,ogula:0},
+    loading:false,
+    adminOpen:false,
+    adminTab:"all",
+    adminPosts:[],
+    adminLoading:false,
+    accountOpen:false,
+    authOpen:false,
+    authMode:"login",
     channel:null,
     pollTimer:null,
     chooserShown:false,
@@ -1581,66 +1586,89 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
   function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
   function safeHttps(u){
     var s=String(u||"").trim();
-    return /^https:\/\/[^\s"'<>]+$/i.test(s)?s:"";
+    if(!s)return "";
+    try{var p=new URL(s);return p.protocol==="https:"?p.toString():""}catch(err){return ""}
   }
-  function todayIso(){return new Date().toISOString().split("T")[0]}
-  function fmtMwk(n){var v=Number(n)||0;return v>0?"MK "+v.toLocaleString("en-US"):"Negotiable"}
-  function daysLeft(dateTo){
-    if(!dateTo)return null;
-    var end=new Date(dateTo+"T23:59:59");
-    return Math.ceil((end.getTime()-Date.now())/86400000);
-  }
-  function getSb(){return (typeof sb!=="undefined"&&sb)?sb:null}
+  function getSb(){return (typeof sb!=="undefined"&&sb)?sb:(window.sb||null)}
   function getUser(){return window.__ddAuthUserRef||null}
   function getProf(){return window.__ddProfileRef||null}
-  function isAdmin(){var p=getProf();return Boolean(p&&p.is_admin===true)}
+  function isAdmin(){return !!(getProf()&&getProf().is_admin)}
+  function isLandlord(){var p=getProf();return !!(p&&(p.is_landlord||p.is_admin||p.role==="landlord"||p.role==="admin"))}
+  function isUniEmail(em){var s=String(em||"").toLowerCase();return UNI_DOMAINS.some(function(d){return s.endsWith(d)})}
+  function fmtMwk(n){var v=Number(n||0);return v>0?"MWK "+v.toLocaleString("en-MW"):"Price on chat"}
+  function utcTodayIso(){return new Date().toISOString().slice(0,10)}
+  function daysLeft(dateStr){
+    if(!dateStr)return null;
+    var end=Date.parse(String(dateStr)+"T23:59:59Z");
+    if(isNaN(end))return null;
+    return Math.ceil((end-Date.now())/86400000);
+  }
+  function userInitials(){
+    var p=getProf();var u=getUser();
+    var name=(p&&p.full_name)||(u&&u.email)||"S";
+    return String(name).trim().slice(0,1).toUpperCase()||"S";
+  }
 
   function showToast(msg,isErr){
     var old=document.getElementById("dd-sh-toast");
-    if(old) old.remove();
+    if(old)old.remove();
     var t=document.createElement("div");
     t.id="dd-sh-toast";
     t.setAttribute("role","status");
-    t.style.cssText="position:fixed;bottom:26px;left:50%;transform:translateX(-50%);z-index:130;max-width:92vw;padding:10px 16px;border-radius:14px;font-size:12px;font-weight:800;color:#fff;box-shadow:0 10px 26px rgba(0,0,0,.35);background:"+(isErr?"#B91C1C":"#2E0942")+";border:1px solid "+(isErr?"#FCA5A5":"rgba(245,158,81,0.7)");
+    t.setAttribute("aria-live","polite");
     t.textContent=msg;
+    t.style.cssText="position:fixed;left:50%;bottom:88px;transform:translateX(-50%);z-index:10020;max-width:92vw;padding:11px 16px;border-radius:14px;font-size:12.5px;font-weight:800;box-shadow:0 12px 30px rgba(0,0,0,.32);color:"+(isErr?"#FFF":"#1A0426")+";background:"+(isErr?"#B91C1C":"#FCD34D")+";text-align:center";
     document.body.appendChild(t);
-    setTimeout(function(){if(t.parentNode)t.remove()},3600);
+    setTimeout(function(){if(t.parentNode)t.remove()},3400);
   }
 
-  function showConfirm(msg,confirmLabel,onYes){
+  function showConfirm(msg,confirmLabel,onYes,altLabel,onAlt){
     var old=document.getElementById("dd-sh-confirm");
-    if(old) old.remove();
+    if(old)old.remove();
     var ov=document.createElement("div");
     ov.id="dd-sh-confirm";
     ov.setAttribute("role","dialog");
     ov.setAttribute("aria-modal","true");
-    ov.style.cssText="position:fixed;inset:0;z-index:135;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(13,4,23,0.68)";
-    ov.innerHTML=''
-      +'<div style="width:100%;max-width:340px;background:#fff;color:#1A0426;border-radius:20px;padding:18px;box-shadow:0 18px 40px rgba(0,0,0,.4)">'
-      +'  <div style="font-size:14px;font-weight:900;margin-bottom:6px">Confirm action</div>'
-      +'  <div style="font-size:12px;line-height:1.45;opacity:.85;margin-bottom:14px">'+esc(msg)+'</div>'
-      +'  <div style="display:flex;gap:8px;justify-content:flex-end">'
-      +'    <button type="button" id="dd-sh-c-no" style="padding:8px 13px;border-radius:10px;border:1px solid rgba(46,9,66,.2);background:transparent;color:#1A0426;font-size:12px;font-weight:800;cursor:pointer">Cancel</button>'
-      +'    <button type="button" id="dd-sh-c-yes" style="padding:8px 13px;border-radius:10px;border:none;background:#DC2626;color:#fff;font-size:12px;font-weight:800;cursor:pointer">'+esc(confirmLabel||"Confirm")+'</button>'
-      +'  </div>'
-      +'</div>';
+    ov.style.cssText="position:fixed;inset:0;z-index:10010;background:rgba(15,5,25,.66);display:flex;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(4px)";
+    ov.innerHTML='<div class="dd-sh-dialog">'
+      +'<p style="font-size:13.5px;font-weight:800;line-height:1.45;margin:0 0 14px">'+esc(msg)+'</p>'
+      +'<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">'
+      +'<button type="button" id="dd-sh-cf-no" class="dd-sh-btn-ghost">Cancel</button>'
+      +(altLabel?'<button type="button" id="dd-sh-cf-alt" class="dd-sh-btn-gold">'+esc(altLabel)+'</button>':'')
+      +'<button type="button" id="dd-sh-cf-yes" class="dd-sh-btn-danger">'+esc(confirmLabel||"Confirm")+'</button>'
+      +'</div></div>';
     document.body.appendChild(ov);
-    document.getElementById("dd-sh-c-no").onclick=function(){ov.remove()};
-    document.getElementById("dd-sh-c-yes").onclick=function(){ov.remove();onYes()};
+    document.getElementById("dd-sh-cf-no").onclick=function(){ov.remove()};
+    if(altLabel){
+      document.getElementById("dd-sh-cf-alt").onclick=function(){ov.remove();if(onAlt)onAlt()};
+    }
+    document.getElementById("dd-sh-cf-yes").onclick=function(){ov.remove();if(onYes)onYes()};
   }
 
-  window.__ddConfirmDialog=function(msg,okLabel){return new Promise(function(resolve){var settled=false;var finish=function(v){if(!settled){settled=true;resolve(v)}};showConfirm(msg,okLabel||"Confirm",function(){finish(true)});var cancel=document.getElementById("dd-sh-cf-no");if(cancel){var prev=cancel.onclick;cancel.onclick=function(){if(prev)prev();finish(false)}}});};
+  window.__ddConfirmDialog=function(msg,okLabel){
+    return new Promise(function(resolve){
+      var settled=false;
+      var finish=function(v){if(!settled){settled=true;resolve(v)}};
+      showConfirm(msg,okLabel||"Confirm",function(){finish(true)});
+      var cancel=document.getElementById("dd-sh-cf-no");
+      if(cancel){
+        var prev=cancel.onclick;
+        cancel.onclick=function(){if(prev)prev();finish(false)};
+      }
+    });
+  };
+
   function logAdminMod(action,detail){
     try{
       if(typeof logAuditEntry==="function"){
         var r=logAuditEntry("student_hub_"+action,detail);
-        if(r&&typeof r.then==="function"){r.then(function(res){if(res&&res.error){console.warn("[dd] audit log error:",res.error);showToast("Updated (audit log retry pending).",true)}}).catch(function(err){console.warn("[dd] audit log failed:",err);showToast("Updated (audit log retry pending).",true)})}
+        if(r&&typeof r.then==="function"){
+          r.then(function(res){if(res&&res.error){console.warn("[dd] audit log error:",res.error);showToast("Updated (audit log retry pending).",true)}})
+           .catch(function(err){console.warn("[dd] audit log failed:",err);showToast("Updated (audit log retry pending).",true)});
+        }
       }
     }catch(err){console.warn("[dd] audit log skipped:",err);showToast("Updated (audit log retry pending).",true)}
   }
-
-  var ALLOWED_IMAGE_MIME={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
-  var EXT_TO_MIME={jpg:"image/jpeg",png:"image/png",webp:"image/webp"};
 
   async function compressPhoto(file){
     if(!file||!file.type||!ALLOWED_IMAGE_MIME[file.type]) throw new Error("Only JPG, PNG, or WebP images are allowed (SVG is blocked).");
@@ -1665,10 +1693,7 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
     var ct=EXT_TO_MIME[ext]||"image/jpeg";
     var fname=(Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext);
     var path=userId+"/campus/"+fname;
-    var up=await client.storage.from("property-photos").upload(path,compressed,{
-      upsert:false,
-      contentType:ct
-    });
+    var up=await client.storage.from("property-photos").upload(path,compressed,{upsert:false,contentType:ct});
     if(up.error) throw up.error;
     var pub=client.storage.from("property-photos").getPublicUrl(path);
     var url=(pub&&pub.data&&pub.data.publicUrl)||"";
@@ -1679,77 +1704,113 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
     return {url:url,path:path};
   }
 
+  async function uploadPrivateStudentId(file,userId){
+    var client=getSb();
+    if(!client) throw new Error("Connection not ready.");
+    var compressed=await compressPhoto(file);
+    var ext=ALLOWED_IMAGE_MIME[file.type]||"jpg";
+    var ct=EXT_TO_MIME[ext]||"image/jpeg";
+    var path=userId+"/student-id-"+Date.now()+"."+ext;
+    var up=await client.storage.from("private-proofs").upload(path,compressed,{upsert:true,contentType:ct});
+    if(up.error) throw up.error;
+    return path;
+  }
+
   function injectStyles(){
-    if(document.getElementById("dd-sh-styles"))return;
+    if(document.getElementById("dd-sh-styles-v5"))return;
+    var old=document.getElementById("dd-sh-styles");
+    if(old)old.remove();
     var st=document.createElement("style");
-    st.id="dd-sh-styles";
+    st.id="dd-sh-styles-v5";
     st.textContent=[
-      "#dd-hub-chooser{position:fixed;inset:0;z-index:88;display:flex;align-items:center;justify-content:center;padding:18px;background:linear-gradient(160deg,#1A0426 0%,#2E0942 52%,#14031F 100%);color:#fff;font-family:inherit}",
-      ".dd-sh-card-door{width:100%;border-radius:22px;padding:18px;text-align:left;border:1.5px solid rgba(255,255,255,0.16);cursor:pointer;transition:transform .16s ease;display:flex;flex-direction:column;gap:5px}",
+      ":root{--sh-bg:#F6F2FA;--sh-surface:#FFFFFF;--sh-ink:#1A0426;--sh-muted:#5D476A;--sh-border:rgba(58,3,83,.13);--sh-plum:#3A0353;--sh-plum-dark:#1B0426;--sh-gold:#FCD34D;--sh-gold-deep:#F59E0B}",
+      ".dark{--sh-bg:#0D0417;--sh-surface:#1B0C29;--sh-ink:#F7EFFC;--sh-muted:#C9B6D6;--sh-border:rgba(255,255,255,.14)}",
+      "#dd-hub-switcher-pill,#dd-admin-sh-pill{display:none!important}",
+      "#dd-hub-chooser{position:fixed;inset:0;z-index:88;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(circle at top right,#4C1068 0%,#230633 48%,#12021C 100%);color:#fff;font-family:inherit}",
+      ".dd-sh-card-door{width:100%;max-width:410px;border-radius:24px;padding:18px;border:1px solid rgba(255,255,255,.18);cursor:pointer;text-align:left;transition:transform .16s ease,box-shadow .16s ease;display:flex;flex-direction:column;gap:5px;min-height:84px}",
       ".dd-sh-card-door:active{transform:scale(.98)}",
-      ".dd-sh-door-home{background:linear-gradient(135deg,rgba(255,255,255,0.14),rgba(255,255,255,0.06))}",
-      ".dd-sh-door-student{background:linear-gradient(135deg,#F59E51 0%,#E8812E 100%);color:#1A0426;border-color:rgba(255,255,255,0.35)}",
-      "#dd-hub-switcher-pill{position:fixed;left:14px;bottom:84px;z-index:55;display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:999px;background:linear-gradient(135deg,#2E0942,#5B226E);color:#fff;border:1.5px solid rgba(245,158,81,0.75);box-shadow:0 8px 22px rgba(26,4,38,0.38);font-size:11px;font-weight:800;cursor:pointer}",
-      "#dd-admin-sh-pill{position:fixed;right:14px;bottom:84px;z-index:55;display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:999px;background:linear-gradient(135deg,#F59E51,#D97706);color:#1A0426;border:1.5px solid rgba(255,255,255,0.65);box-shadow:0 8px 22px rgba(26,4,38,0.38);font-size:11px;font-weight:900;cursor:pointer}",
-      "#dd-student-hub-overlay,#dd-admin-sh-overlay{position:fixed;inset:0;z-index:86;background:#F7F4FB;color:#1A0426;overflow-y:auto;font-family:inherit}",
-      ".dark #dd-student-hub-overlay,.dark #dd-admin-sh-overlay{background:#0D0417;color:#F6EEFA}",
-      ".dd-sh-wrap{max-width:720px;margin:0 auto;padding-bottom:96px;min-height:100%}",
-      ".dd-sh-head{position:sticky;top:0;z-index:10;background:linear-gradient(135deg,#2E0942,#6D2B78);color:#fff;padding:16px 16px 14px;box-shadow:0 6px 20px rgba(26,4,38,0.22)}",
-      ".dd-sh-tab{flex:1;padding:9px 8px;border-radius:12px;font-size:12px;font-weight:800;border:none;cursor:pointer;transition:all .15s}",
-      ".dd-sh-tab.active{background:#F59E51;color:#1A0426}",
-      ".dd-sh-tab:not(.active){background:transparent;color:rgba(255,255,255,0.86)}",
-      ".dd-sh-post{background:#fff;border:1px solid rgba(128,74,138,0.16);border-radius:18px;padding:14px;box-shadow:0 4px 14px rgba(46,9,66,0.06)}",
-      ".dark .dd-sh-post{background:#1B0B2A;border-color:rgba(245,158,81,0.18)}",
-      ".dd-sh-inp{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid rgba(128,74,138,0.28);background:#fff;color:#1A0426;font-size:12px}",
-      ".dark .dd-sh-inp{background:#12051F;color:#F6EEFA;border-color:rgba(245,158,81,0.25)}"
+      ".dd-sh-door-student{background:linear-gradient(135deg,#FCD34D,#F59E0B);color:#1A0426;box-shadow:0 16px 36px rgba(245,158,11,.28)}",
+      ".dd-sh-door-housing{background:rgba(255,255,255,.1);color:#fff}",
+      "#dd-student-hub-overlay,#dd-admin-sh-overlay{position:fixed;inset:0;z-index:86;background:var(--sh-bg);color:var(--sh-ink);overflow-y:auto;font-family:inherit;padding-bottom:88px}",
+      ".dd-sh-hero{background:linear-gradient(155deg,#2E0942 0%,#491268 58%,#1D0429 100%);color:#fff;padding:14px 16px 18px;border-bottom-left-radius:26px;border-bottom-right-radius:26px;box-shadow:0 12px 30px rgba(26,4,38,.22)}",
+      ".dd-sh-top{display:flex;align-items:center;justify-content:space-between;gap:8px}",
+      ".dd-sh-icon-btn{min-width:44px;min-height:44px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);color:#fff;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;cursor:pointer;white-space:nowrap;gap:5px}",
+      ".dd-sh-avatar-btn{min-width:44px;min-height:44px;border-radius:999px;border:none;background:linear-gradient(135deg,#FCD34D,#F59E0B);color:#1A0426;font-size:13px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;cursor:pointer;white-space:nowrap}",
+      ".dd-sh-search{width:100%;min-height:44px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.12);color:#fff;padding:10px 14px;font-size:13px;outline:none}",
+      ".dd-sh-search::placeholder{color:rgba(255,255,255,.7)}",
+      ".dd-sh-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}",
+      ".dd-sh-stat{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:8px 10px;text-align:center}",
+      ".dd-sh-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px;background:rgba(0,0,0,.22);padding:4px;border-radius:16px}",
+      ".dd-sh-tab{min-height:44px;border:none;border-radius:12px;font-size:12.5px;font-weight:800;cursor:pointer;color:rgba(255,255,255,.88);background:transparent}",
+      ".dd-sh-tab.active{background:linear-gradient(135deg,#FCD34D,#F59E0B);color:#1A0426}",
+      ".dd-sh-verify-bar{margin:12px 14px 0;background:linear-gradient(135deg,rgba(252,211,77,.2),rgba(245,158,11,.12));border:1px solid rgba(245,158,11,.4);border-radius:18px;padding:11px 13px;display:flex;align-items:center;justify-content:space-between;gap:10px}",
+      ".dd-sh-cities{display:flex;gap:7px;overflow-x:auto;padding:12px 14px 4px;scrollbar-width:none}",
+      ".dd-sh-cities::-webkit-scrollbar{display:none}",
+      ".dd-sh-chip{min-height:44px;flex:0 0 auto;border:1px solid var(--sh-border);background:var(--sh-surface);color:var(--sh-ink);border-radius:999px;padding:8px 14px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}",
+      ".dd-sh-chip.active{background:var(--sh-plum);color:#fff;border-color:var(--sh-plum)}",
+      ".dark .dd-sh-chip.active{background:var(--sh-gold);color:#1A0426;border-color:var(--sh-gold)}",
+      ".dd-sh-post{background:var(--sh-surface);color:var(--sh-ink);border:1px solid var(--sh-border);border-radius:20px;padding:14px;box-shadow:0 8px 24px rgba(26,4,38,.06)}",
+      ".dd-sh-dialog{background:var(--sh-surface);color:var(--sh-ink);border:1px solid var(--sh-border);border-radius:22px;padding:18px;max-width:380px;width:100%;box-shadow:0 22px 48px rgba(0,0,0,.38)}",
+      ".dd-sh-inp{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--sh-border);background:var(--sh-bg);color:var(--sh-ink);padding:10px 12px;font-size:13px;box-sizing:border-box}",
+      ".dd-sh-dropzone{border:2px dashed var(--sh-border);border-radius:16px;padding:14px;text-align:center;cursor:pointer;background:var(--sh-bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:92px}",
+      ".dd-sh-badge{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:900;padding:4px 9px;border-radius:999px;text-transform:uppercase;letter-spacing:.04em}",
+      ".dd-sh-badge-ok{background:#DCFCE7;color:#14532D}",
+      ".dd-sh-badge-wait{background:#FEF3C7;color:#78350F}",
+      ".dd-sh-badge-exp{background:#FEE2E2;color:#7F1D1D}",
+      ".dd-sh-badge-rem{background:#E5E7EB;color:#1F2937}",
+      ".dd-sh-btn-gold{min-height:44px;border:none;border-radius:12px;padding:10px 14px;font-size:12.5px;font-weight:900;background:linear-gradient(135deg,#FCD34D,#F59E0B);color:#1A0426;cursor:pointer}",
+      ".dd-sh-btn-plum{min-height:44px;border:none;border-radius:12px;padding:10px 14px;font-size:12.5px;font-weight:900;background:linear-gradient(135deg,#3A0353,#5B1B79);color:#fff;cursor:pointer}",
+      ".dd-sh-btn-ghost{min-height:44px;border:1px solid var(--sh-border);border-radius:12px;padding:10px 14px;font-size:12.5px;font-weight:800;background:transparent;color:var(--sh-ink);cursor:pointer}",
+      ".dd-sh-btn-danger{min-height:44px;border:none;border-radius:12px;padding:10px 14px;font-size:12.5px;font-weight:900;background:#B91C1C;color:#fff;cursor:pointer}",
+      ".dd-sh-bnav{position:fixed;left:12px;right:12px;bottom:10px;z-index:89;max-width:520px;margin:0 auto;background:var(--sh-surface);border:1px solid var(--sh-border);border-radius:22px;padding:6px;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;box-shadow:0 14px 36px rgba(26,4,38,.22)}",
+      ".dd-sh-bnav-btn{min-height:48px;border:none;border-radius:16px;background:transparent;color:var(--sh-muted);font-size:11px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}",
+      ".dd-sh-bnav-btn.active{background:linear-gradient(135deg,#FCD34D,#F59E0B);color:#1A0426}",
+      ".dd-sh-fab{position:fixed;right:16px;bottom:78px;z-index:90;min-height:48px;border:none;border-radius:999px;padding:0 18px;font-size:13px;font-weight:900;background:linear-gradient(135deg,#3A0353,#6D2B78);color:#fff;box-shadow:0 12px 26px rgba(26,4,38,.34);cursor:pointer;display:inline-flex;align-items:center;gap:6px}",
+      ".dd-sh-icon-btn:focus-visible,.dd-sh-avatar-btn:focus-visible,.dd-sh-tab:focus-visible,.dd-sh-chip:focus-visible,.dd-sh-btn-gold:focus-visible,.dd-sh-btn-plum:focus-visible,.dd-sh-btn-ghost:focus-visible,.dd-sh-bnav-btn:focus-visible,.dd-sh-fab:focus-visible,.dd-sh-inp:focus-visible,.dd-sh-search:focus-visible,.dd-sh-card-door:focus-visible{outline:3px solid #FCD34D;outline-offset:2px}",
+      "@media (max-width:360px){.dd-sh-grid-2{grid-template-columns:1fr!important}}",
+      "#dd-la-card input:focus-visible,#dd-la-card textarea:focus-visible,#dd-la-close:focus-visible{outline:3px solid #FCD34D;outline-offset:2px}",
+      "@media print{.dd-sh-bnav,.dd-sh-fab,#dd-sh-toast{display:none!important}#dd-student-hub-overlay{position:static!important;overflow:visible!important}}",
+      "@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}"
     ].join("\n");
     document.head.appendChild(st);
   }
 
-  function isSafeToShowChooser(){
-    if(state.open||state.adminOpen) return false;
-    if(document.getElementById("dd-hub-chooser")) return false;
-    if(document.querySelector('[role="dialog"]')) return false;
-    if(document.getElementById("dd-live-admins-box")) return false;
-    if(isAdmin() && document.body.innerText && document.body.innerText.indexOf("Current Admins & Delegates")!==-1) return false;
-    if(document.querySelector('[data-dd-splash]')) return false;
-    return true;
-  }
-
   function showChooser(){
-    if(!isSafeToShowChooser()) return;
+    if(document.getElementById("dd-hub-chooser")) return false;
+    injectStyles();
     var el=document.createElement("div");
     el.id="dd-hub-chooser";
-    el.innerHTML=''
-      +'<div style="width:100%;max-width:420px;display:flex;flex-direction:column;gap:14px">'
-      +'  <div style="text-align:center;margin-bottom:4px">'
-      +'    <div style="display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:rgba(245,158,81,0.16);color:#F59E51;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase">DingDong Malawi</div>'
-      +'    <h2 style="margin:10px 0 4px;font-size:24px;font-weight:900;line-height:1.15">Where are you heading today?</h2>'
-      +'    <p style="margin:0;font-size:12px;opacity:.78">Two separate feeds — switch anytime with one tap.</p>'
-      +'  </div>'
-      +'  <button type="button" id="dd-door-housing" class="dd-sh-card-door dd-sh-door-home">'
-      +'    <span style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;opacity:.78">Verified Owners</span>'
-      +'    <span style="font-size:18px;font-weight:900">Normal Housing</span>'
-      +'    <span style="font-size:12px;opacity:.82">Family houses, apartments, cottages & commercial rentals.</span>'
-      +'  </button>'
-      +'  <button type="button" id="dd-door-student" class="dd-sh-card-door dd-sh-door-student">'
-      +'    <span style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;opacity:.82">Separate Student Feed</span>'
-      +'    <span style="font-size:18px;font-weight:900">Student Hub</span>'
-      +'    <span style="font-size:12px;font-weight:600;opacity:.88">Hostels, Roommates & time-limited Ogula allocation swaps.</span>'
-      +'  </button>'
+    el.setAttribute("role","dialog");
+    el.setAttribute("aria-modal","true");
+    el.setAttribute("aria-label","Choose DingDong room");
+    el.innerHTML='<div style="width:100%;max-width:420px;display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center">'
+      +'<div style="font-size:11px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#FCD34D;background:rgba(255,255,255,.1);padding:5px 12px;border-radius:999px">DingDong Malawi</div>'
+      +'<h1 style="font-size:26px;font-weight:900;line-height:1.15;margin:0">Where are you heading?</h1>'
+      +'<p style="font-size:13px;opacity:.86;margin:0 0 6px;max-width:340px">Student Hub is our primary campus feed. Normal Housing is separate for family &amp; commercial rentals.</p>'
+      +'<button type="button" id="dd-door-student" class="dd-sh-card-door dd-sh-door-student">'
+      +'  <span style="font-size:10.5px;font-weight:900;text-transform:uppercase;letter-spacing:.08em;opacity:.84">Primary Campus Room</span>'
+      +'  <span style="font-size:20px;font-weight:900">Student Hub</span>'
+      +'  <span style="font-size:12.5px;font-weight:700;opacity:.88">Hostels, Verified Roommates &amp; Ogula swaps</span>'
+      +'</button>'
+      +'<button type="button" id="dd-door-housing" class="dd-sh-card-door dd-sh-door-housing">'
+      +'  <span style="font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:#FCD34D">Verified Owners</span>'
+      +'  <span style="font-size:20px;font-weight:900">Normal Housing</span>'
+      +'  <span style="font-size:12.5px;font-weight:600;opacity:.86">Family houses, apartments &amp; commercial rentals</span>'
+      +'</button>'
       +'</div>';
     document.body.appendChild(el);
+    document.getElementById("dd-door-student").onclick=function(){
+      try{localStorage.setItem("dd_active_room_v1","student")}catch(err){console.warn("[dd] storage:",err)}
+      try{if(location.hash!=="#/student")history.pushState({ddRoom:"student"},"","#/student")}catch(err){console.warn("[dd] history:",err)}
+      el.remove();
+      openHub("roommate");
+    };
     document.getElementById("dd-door-housing").onclick=function(){
-      try{localStorage.setItem("dd_active_room_v1","housing");sessionStorage.setItem("dd_hub_choice","housing")}catch(err){console.warn("[dd] storage:",err)}
+      try{localStorage.setItem("dd_active_room_v1","housing")}catch(err){console.warn("[dd] storage:",err)}
       try{if(location.hash!=="#/housing")history.pushState({ddRoom:"housing"},"","#/housing")}catch(err){console.warn("[dd] history:",err)}
       el.remove();
     };
-    document.getElementById("dd-door-student").onclick=function(){
-      try{localStorage.setItem("dd_active_room_v1","student");sessionStorage.setItem("dd_hub_choice","student")}catch(err){console.warn("[dd] storage:",err)}
-      try{if(location.hash!=="#/student")history.pushState({ddRoom:"student"},"","#/student")}catch(err){console.warn("[dd] history:",err)}
-      el.remove();
-      openHub("hostel");
-    };
+    return true;
   }
 
   function syncPills(){
@@ -1757,7 +1818,6 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
     if(oldSw) oldSw.remove();
     var oldAd=document.getElementById("dd-admin-sh-pill");
     if(oldAd) oldAd.remove();
-    // Clean, non-floating inline room switch inside Normal Housing hero bar
     var existingInline=document.getElementById("dd-hero-room-switch");
     if(!existingInline){
       var spans=document.querySelectorAll("span");
@@ -1769,7 +1829,7 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
             b.id="dd-hero-room-switch";
             b.type="button";
             b.textContent="Rooms \u21C4";
-            b.style.cssText="margin-left:auto;border:1px solid rgba(255,255,255,.32);background:rgba(255,255,255,.16);color:#fff;font-size:10.5px;font-weight:800;padding:4px 10px;border-radius:999px;cursor:pointer;white-space:nowrap";
+            b.style.cssText="margin-left:auto;min-width:44px;min-height:44px;border:1px solid rgba(255,255,255,.32);background:rgba(255,255,255,.16);color:#fff;font-size:11px;font-weight:800;padding:4px 12px;border-radius:999px;cursor:pointer;white-space:nowrap";
             b.onclick=function(){
               try{history.pushState({ddRoom:"rooms"},"","#/rooms")}catch(err){console.warn("[dd] history:",err)}
               showChooser();
@@ -1782,47 +1842,280 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
     }
   }
 
+  function openAuthModal(){
+    var old=document.getElementById("dd-sh-auth-modal");
+    if(old)old.remove();
+    var ov=document.createElement("div");
+    ov.id="dd-sh-auth-modal";
+    ov.setAttribute("role","dialog");
+    ov.setAttribute("aria-modal","true");
+    ov.setAttribute("aria-label","Student Hub Sign In");
+    ov.style.cssText="position:fixed;inset:0;z-index:140;background:rgba(15,5,25,.7);display:flex;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(4px)";
+    var isLogin=state.authMode==="login";
+    ov.innerHTML='<div class="dd-sh-dialog">'
+      +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">'
+      +'  <h2 style="margin:0;font-size:18px;font-weight:900">'+(isLogin?"Student Sign In":"Create Student Account")+'</h2>'
+      +'  <button type="button" id="dd-sh-auth-close" class="dd-sh-btn-ghost" style="padding:6px 14px;min-width:44px;min-height:44px">Close</button>'
+      +'</div>'
+      +'<p style="font-size:12px;color:var(--sh-muted);margin:0 0 12px">Sign in right here without leaving Student Hub. Tip: use a Malawi university email (@unima.ac.mw, @luanar.ac.mw, @mubas.ac.mw, @mzuni.ac.mw) for fast-track verification.</p>'
+      +'<form id="dd-sh-auth-form" style="display:flex;flex-direction:column;gap:10px">'
+      +(isLogin?'':'<input class="dd-sh-inp" name="full_name" required placeholder="Full Name" aria-label="Full Name">')
+      +'  <input class="dd-sh-inp" type="email" name="email" required placeholder="Email address" aria-label="Email address">'
+      +'  <input class="dd-sh-inp" type="password" name="password" required minlength="6" placeholder="Password (min 6 chars)" aria-label="Password">'
+      +'  <button type="submit" class="dd-sh-btn-gold">'+(isLogin?"Sign In":"Create Account")+'</button>'
+      +'</form>'
+      +'<button type="button" id="dd-sh-auth-toggle" style="margin-top:10px;width:100%;background:none;border:none;color:var(--sh-ink);font-size:12px;font-weight:800;cursor:pointer;min-height:40px">'
+      +(isLogin?"New to DingDong? Create a student account":"Already have an account? Sign in")
+      +'</button></div>';
+    document.body.appendChild(ov);
+    document.getElementById("dd-sh-auth-close").onclick=function(){ov.remove()};
+    document.getElementById("dd-sh-auth-toggle").onclick=function(){
+      state.authMode=isLogin?"signup":"login";
+      openAuthModal();
+    };
+    document.getElementById("dd-sh-auth-form").onsubmit=async function(ev){
+      ev.preventDefault();
+      var client=getSb();
+      if(!client){showToast("Connection not ready.",true);return}
+      var fd=new FormData(ev.target);
+      var email=String(fd.get("email")||"").trim();
+      var password=String(fd.get("password")||"");
+      var btn=ev.target.querySelector('button[type="submit"]');
+      btn.disabled=true;btn.textContent="Please wait...";
+      try{
+        if(isLogin){
+          var res=await client.auth.signInWithPassword({email:email,password:password});
+          if(res.error) throw res.error;
+          window.__ddAuthUserRef=res.data&&res.data.user?res.data.user:window.__ddAuthUserRef;
+          try{localStorage.setItem("dd_active_room_v1","student")}catch(err){console.warn("[dd] storage:",err)}
+          showToast("Signed in to Student Hub!");
+          ov.remove();
+          openHub(state.tab);
+        }else{
+          var fullName=String(fd.get("full_name")||"").trim();
+          var res2=await client.auth.signUp({email:email,password:password,options:{data:{full_name:fullName,account_track:"student"}}});
+          if(res2.error) throw res2.error;
+          try{localStorage.setItem("dd_active_room_v1","student")}catch(err){console.warn("[dd] storage:",err)}
+          showToast("Account created! Check your email to confirm, then sign in.");
+          state.authMode="login";
+          openAuthModal();
+        }
+      }catch(err){
+        showToast((err&&err.message)||"Authentication failed.",true);
+      }finally{
+        btn.disabled=false;btn.textContent=isLogin?"Sign In":"Create Account";
+      }
+    };
+  }
+
+  function openAccountDrawer(){
+    var old=document.getElementById("dd-sh-account-modal");
+    if(old)old.remove();
+    var user=getUser();
+    if(!user){openAuthModal();return}
+    var prof=getProf()||{};
+    var uniOk=isUniEmail(user.email);
+    var ov=document.createElement("div");
+    ov.id="dd-sh-account-modal";
+    ov.setAttribute("role","dialog");
+    ov.setAttribute("aria-modal","true");
+    ov.setAttribute("aria-label","Student Account and Settings");
+    ov.style.cssText="position:fixed;inset:0;z-index:135;background:rgba(15,5,25,.66);display:flex;align-items:flex-end;justify-content:center;backdrop-filter:blur(4px)";
+    ov.innerHTML='<div style="background:var(--sh-surface);color:var(--sh-ink);width:100%;max-width:520px;max-height:88vh;overflow-y:auto;border-top-left-radius:26px;border-top-right-radius:26px;padding:18px 16px 26px;border:1px solid var(--sh-border)">'
+      +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">'
+      +'  <div><div style="font-size:10.5px;font-weight:900;text-transform:uppercase;color:#B45309">Student Profile &amp; Settings</div><div style="font-size:18px;font-weight:900">'+esc(prof.full_name||user.email||"Student")+'</div></div>'
+      +'  <button type="button" id="dd-sh-acc-close" class="dd-sh-btn-ghost" style="min-height:40px;padding:6px 12px">Close</button>'
+      +'</div>'
+      +'<div class="dd-sh-post" style="margin-bottom:12px">'
+      +'  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">'
+      +'    <strong style="font-size:13px">Malawi Student Verification</strong>'
+      +'    <span class="dd-sh-badge '+(uniOk?"dd-sh-badge-ok":"dd-sh-badge-wait")+'">'+(uniOk?"Uni Email Detected":"ID Check Needed")+'</span>'
+      +'  </div>'
+      +'  <p style="font-size:12px;color:var(--sh-muted);margin:0 0 10px">Global SheerID does not cover most Malawian colleges. Upload your Student ID photo into our private encrypted vault (<code>private-proofs</code>) so only Admin sees it—never other users.</p>'
+      +'  <form id="dd-sh-id-form" style="display:flex;flex-direction:column;gap:8px">'
+      +'    <input class="dd-sh-inp" name="reg_no" placeholder="Student Reg / ID Number (kept private)" aria-label="Student ID number">'
+      +'    <label class="dd-sh-dropzone" id="dd-sh-id-dz">'
+      +'      <input type="file" id="dd-sh-id-file" accept="image/jpeg,image/png,image/webp" style="display:none">'
+      +'      <strong style="font-size:12px">Upload Student ID Card (JPG / PNG / WebP)</strong>'
+      +'      <span id="dd-sh-id-name" style="font-size:11px;color:var(--sh-muted)">Stored privately — never shown publicly</span>'
+      +'    </label>'
+      +'    <button type="submit" class="dd-sh-btn-plum">Submit ID for Admin Review</button>'
+      +'  </form>'
+      +'</div>'
+      +'<div class="dd-sh-post" style="margin-bottom:12px">'
+      +'  <strong style="font-size:13px;display:block;margin-bottom:8px">Edit Display Name</strong>'
+      +'  <form id="dd-sh-profile-form" style="display:flex;gap:8px">'
+      +'    <input class="dd-sh-inp" name="full_name" value="'+esc(prof.full_name||"")+'" placeholder="Your name" aria-label="Display name">'
+      +'    <button type="submit" class="dd-sh-btn-gold" style="flex:0 0 auto">Save</button>'
+      +'  </form>'
+      +'</div>'
+      +'<div class="dd-sh-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">'
+      +'  <button type="button" id="dd-sh-toggle-dark" class="dd-sh-btn-ghost">Toggle Dark Mode</button>'
+      +'  <button type="button" id="dd-sh-switch-housing" class="dd-sh-btn-ghost">Switch Room \u21C4</button>'
+      +'</div>'
+      +(isLandlord()?'':'<button type="button" id="dd-sh-apply-landlord" class="dd-sh-btn-plum" style="width:100%;margin-bottom:10px">Apply as Verified Landlord (to post Hostels)</button>')
+      +(isAdmin()?'<button type="button" id="dd-sh-acc-mod" class="dd-sh-btn-gold" style="width:100%;margin-bottom:10px">Open Student Hub Admin Console</button>':'')
+      +'<button type="button" id="dd-sh-acc-logout" class="dd-sh-btn-danger" style="width:100%">Sign Out</button>'
+      +'</div>';
+    document.body.appendChild(ov);
+    document.getElementById("dd-sh-acc-close").onclick=function(){ov.remove()};
+    document.getElementById("dd-sh-id-file").onchange=function(e){
+      var f=e.target.files&&e.target.files[0];
+      state.idProofFile=f||null;
+      document.getElementById("dd-sh-id-name").textContent=f?(f.name+" ("+Math.round(f.size/1024)+" KB)"):"Stored privately — never shown publicly";
+    };
+    document.getElementById("dd-sh-id-form").onsubmit=async function(ev){
+      ev.preventDefault();
+      if(!state.idProofFile){showToast("Select your Student ID photo first.",true);return}
+      var btn=ev.target.querySelector('button[type="submit"]');
+      btn.disabled=true;btn.textContent="Uploading securely...";
+      try{
+        var path=await uploadPrivateStudentId(state.idProofFile,user.id);
+        var reg=String(new FormData(ev.target).get("reg_no")||"").trim();
+        var client=getSb();
+        if(client&&typeof logAuditEntry==="function"){
+          logAuditEntry("student_id_submitted","private_proof="+path+" reg="+reg);
+        }
+        try{localStorage.setItem("dd_student_id_status_v1","pending")}catch(err){console.warn("[dd] storage:",err)}
+        state.idProofFile=null;
+        showToast("Student ID submitted privately for Admin verification!");
+        ov.remove();
+      }catch(err){
+        showToast("ID upload failed: "+((err&&err.message)||"Try again."),true);
+      }finally{
+        btn.disabled=false;btn.textContent="Submit ID for Admin Review";
+      }
+    };
+    document.getElementById("dd-sh-profile-form").onsubmit=async function(ev){
+      ev.preventDefault();
+      var name=String(new FormData(ev.target).get("full_name")||"").trim();
+      if(!name){showToast("Name cannot be empty.",true);return}
+      var client=getSb();
+      if(!client)return;
+      try{
+        var res=await client.from("profiles").update({full_name:name}).eq("id",user.id);
+        if(res.error) throw res.error;
+        if(window.__ddProfileRef) window.__ddProfileRef.full_name=name;
+        showToast("Display name updated.");
+        ov.remove();openHub(state.tab);
+      }catch(err){showToast("Could not save name: "+((err&&err.message)||"Error"),true)}
+    };
+    document.getElementById("dd-sh-toggle-dark").onclick=function(){
+      document.documentElement.classList.toggle("dark");
+      try{localStorage.setItem("dd_dark_mode",document.documentElement.classList.contains("dark")?"1":"0")}catch(err){console.warn("[dd] storage:",err)}
+    };
+    document.getElementById("dd-sh-switch-housing").onclick=function(){
+      ov.remove();state.open=false;stopSync();
+      var sh=document.getElementById("dd-student-hub-overlay");if(sh)sh.remove();
+      try{history.pushState({ddRoom:"rooms"},"","#/rooms")}catch(err){console.warn("[dd] history:",err)}
+      showChooser();
+    };
+    var applyBtn=document.getElementById("dd-sh-apply-landlord");
+    if(applyBtn) applyBtn.onclick=function(){
+      ov.remove();
+      if(typeof window.__ddOpenLandlordApp==="function"){
+        state.open=false;stopSync();
+        var sh=document.getElementById("dd-student-hub-overlay");if(sh)sh.remove();
+        window.__ddOpenLandlordApp();
+      }else{
+        showToast("Switch to Normal Housing to submit a Landlord Application.");
+      }
+    };
+    var modBtn=document.getElementById("dd-sh-acc-mod");
+    if(modBtn) modBtn.onclick=function(){ov.remove();openAdminConsole()};
+    document.getElementById("dd-sh-acc-logout").onclick=async function(){
+      var client=getSb();
+      if(client){try{await client.auth.signOut()}catch(err){console.warn("[dd] signOut:",err)}}
+      window.__ddAuthUserRef=null;window.__ddProfileRef=null;
+      ov.remove();showToast("Signed out.");openHub(state.tab);
+    };
+  }
+
+  function handlePostClick(){
+    if(!getUser()){
+      showConfirm("Sign in to post in Student Hub. You can log in right here without leaving.","Sign In",function(){openAuthModal()});
+      return;
+    }
+    if(state.tab==="hostel"&&!isLandlord()){
+      showConfirm(
+        "Hostels must be posted by a Verified Landlord so they pass through our verification algorithm. You can apply as a Landlord now, or switch to Roommates / Ogula which students can post directly.",
+        "Become a Landlord",
+        function(){
+          if(typeof window.__ddOpenLandlordApp==="function"){
+            state.open=false;stopSync();
+            var sh=document.getElementById("dd-student-hub-overlay");if(sh)sh.remove();
+            window.__ddOpenLandlordApp();
+          }else{
+            showToast("Switch to Normal Housing → Apply as Landlord.");
+          }
+        },
+        "Go to Roommates",
+        function(){state.tab="roommate";state.showForm=true;openHub("roommate")}
+      );
+      return;
+    }
+    state.showForm=!state.showForm;
+    if(!state.showForm){state.uploadedFile=null;state.previewUrl=null}
+    renderHubBody();
+  }
+
+  async function fetchCounts(){
+    var client=getSb();if(!client)return;
+    try{
+      var res=await client.from("campus_posts_feed").select("post_type");
+      if(!res.error&&res.data){
+        var c={hostel:0,roommate:0,ogula:0};
+        res.data.forEach(function(r){if(c[r.post_type]!==undefined)c[r.post_type]++});
+        state.allCounts=c;
+        ["hostel","roommate","ogula"].forEach(function(k){
+          var el=document.getElementById("dd-sh-cnt-"+k);
+          if(el) el.textContent=String(c[k]||0);
+        });
+      }
+    }catch(err){console.warn("[dd] counts skipped:",err)}
+  }
+
   async function fetchPosts(){
     var client=getSb();
-    if(!client){state.error="Supabase is still connecting. Refresh in a moment.";state.posts=[];renderHubBody();return}
-    state.loading=true;state.error="";renderHubBody();
+    if(!client){state.loading=false;renderHubBody();return}
+    state.loading=true;
+    renderHubBody();
     try{
       var q=client.from("campus_posts_feed").select("*").eq("post_type",state.tab).order("created_at",{ascending:false}).limit(80);
       if(state.city!=="All") q=q.eq("city",state.city);
       var res=await q;
       if(res.error) throw res.error;
-      var today=todayIso();
+      var today=utcTodayIso();
       state.posts=(res.data||[]).filter(function(p){
-        if(p.status!=="active")return false;
         if(p.post_type==="ogula"&&p.date_to&&p.date_to<today)return false;
         return true;
       });
+      fetchCounts();
     }catch(err){
-      state.error=(err&&err.message)||"Could not load Student Hub feed.";
-      state.posts=[];
+      showToast("Could not load Student Hub: "+((err&&err.message)||"Offline"),true);
+    }finally{
+      state.loading=false;
+      renderHubBody();
     }
-    state.loading=false;
-    renderHubBody();
   }
 
   async function fetchAdminPosts(){
-    if(!isAdmin()){showToast("Admin access required.",true);return}
-    var client=getSb();
-    if(!client)return;
+    if(!isAdmin())return;
+    var client=getSb();if(!client)return;
     state.adminLoading=true;renderAdminBody();
     try{
       var res=await client.from("campus_posts").select("*").order("created_at",{ascending:false}).limit(150);
       if(res.error) throw res.error;
       state.adminPosts=res.data||[];
     }catch(err){
-      showToast("Admin load failed: "+((err&&err.message)||"Unknown"),true);
-      state.adminPosts=[];
+      showToast("Admin load failed: "+((err&&err.message)||"Error"),true);
+    }finally{
+      state.adminLoading=false;renderAdminBody();
     }
-    state.adminLoading=false;renderAdminBody();
   }
 
-  async function adminSetFields(postId,fields,label){
-    if(!isAdmin()){showToast("Admin access required.",true);return}
+  async function adminUpdatePost(postId,fields,label){
+    if(!isAdmin())return;
     if(state.busyIds[postId])return;
     state.busyIds[postId]=true;
     var client=getSb();
@@ -1830,56 +2123,54 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
       var res=await client.from("campus_posts").update(fields).eq("id",postId);
       if(res.error) throw res.error;
       logAdminMod(label,"campus_posts id="+postId+" -> "+JSON.stringify(fields));
-      showToast("Updated: "+label);
+      showToast(label+" complete.");
       await fetchAdminPosts();
-      if(state.open) await fetchPosts();
+      if(state.open) fetchPosts();
     }catch(err){
-      showToast("Admin update failed: "+((err&&err.message)||"Denied"),true);
+      showToast("Admin action failed: "+((err&&err.message)||"Error"),true);
     }finally{
       delete state.busyIds[postId];
     }
   }
 
   function startSync(){
+    stopSync();
     var client=getSb();
-    if(client&&!state.channel){
+    if(client&&client.channel){
       try{
-        state.channel=client.channel("dd-campus-posts-live")
+        state.channel=client.channel("dd-student-hub-live")
           .on("postgres_changes",{event:"*",schema:"public",table:"campus_posts"},function(){
             if(state.open) fetchPosts();
-            if(state.adminOpen) fetchAdminPosts();
+            if(state.adminOpen&&isAdmin()) fetchAdminPosts();
           }).subscribe();
       }catch(err){console.warn("Student Hub realtime skipped:",err)}
     }
-    if(!state.pollTimer){
-      state.pollTimer=setInterval(function(){
-        if(state.open && document.visibilityState==="visible") fetchPosts();
-      },30000);
-    }
+    state.pollTimer=setInterval(function(){
+      if(document.visibilityState!=="visible")return;
+      if(state.open&&!state.showForm) fetchPosts();
+      if(state.adminOpen&&isAdmin()) fetchAdminPosts();
+    },45000);
   }
 
   function stopSync(){
     if(state.pollTimer){clearInterval(state.pollTimer);state.pollTimer=null}
+    if(state.channel){try{var c=getSb();if(c&&c.removeChannel)c.removeChannel(state.channel)}catch(err){console.warn("[dd] channel cleanup:",err)}state.channel=null}
   }
 
   function markTaken(postId){
     if(state.busyIds[postId])return;
-    showConfirm("Mark this post as Taken and remove it from the live Student Hub feed for everyone?","Mark Taken",async function(){
+    showConfirm("Mark this post as Taken? It will hide from active Student Hub browsing.","Mark Taken",async function(){
       state.busyIds[postId]=true;
-      var client=getSb();
-      if(!client){delete state.busyIds[postId];return}
+      var client=getSb();if(!client){delete state.busyIds[postId];return}
       try{
-        var res=await client.rpc("mark_campus_post_taken",{p_post_id:postId});
+        var res=await client.rpc("mark_campus_post_taken",{p_id:postId});
         if(res.error) throw res.error;
-        state.posts=state.posts.filter(function(p){return p.id!==postId});
-        renderHubBody();
         if(isAdmin()) logAdminMod("taken","Marked campus_post taken id="+postId);
-        showToast("Marked as Taken and removed from live feed.");
+        showToast("Marked as Taken.");
+        await fetchPosts();
       }catch(err){
-        showToast("Could not mark as taken: "+((err&&err.message)||"Unknown error"),true);
-      }finally{
-        delete state.busyIds[postId];
-      }
+        showToast("Could not mark taken: "+((err&&err.message)||"Permission denied"),true);
+      }finally{delete state.busyIds[postId]}
     });
   }
 
@@ -1887,8 +2178,7 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
     if(state.busyIds[postId])return;
     showConfirm("Permanently delete this post? This cannot be undone.","Delete",async function(){
       state.busyIds[postId]=true;
-      var client=getSb();
-      if(!client){delete state.busyIds[postId];return}
+      var client=getSb();if(!client){delete state.busyIds[postId];return}
       try{
         var targetPost=(state.adminPosts||[]).concat(state.posts||[]).find(function(x){return x&&x.id===postId});
         var photoPath=targetPost?extractPropertyPhotoPath(targetPost.photo_url):null;
@@ -1904,24 +2194,25 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
         showToast("Post deleted.");
       }catch(err){
         showToast("Could not delete post: "+((err&&err.message)||"Permission denied"),true);
-      }finally{
-        delete state.busyIds[postId];
-      }
+      }finally{delete state.busyIds[postId]}
     });
   }
 
-  async function submitForm(form){
+  async function submitPost(ev){
+    ev.preventDefault();
     if(state.posting)return;
+    var form=ev.target;
     var client=getSb();
     var user=getUser();
-    if(!user){showToast("Please sign in first to post in Student Hub.",true);return}
-    if(!client){showToast("Connection not ready. Please try again.",true);return}
+    if(!user){openAuthModal();return}
+    if(!client){showToast("Connection not ready.",true);return}
+    if(state.tab==="hostel"&&!isLandlord()){showToast("Only Verified Landlords can post Hostels.",true);return}
     var fd=new FormData(form);
     var phone=String(fd.get("whatsapp_phone")||"").replace(/\D/g,"").replace(/^265/,"").replace(/^0/,"");
     if(phone.length!==9){showToast("Enter exactly 9 Malawi WhatsApp digits (e.g. 999123456).",true);return}
     var dateFrom=String(fd.get("date_from")||"")||null;
     var dateTo=String(fd.get("date_to")||"")||null;
-    var utcToday=new Date().toISOString().slice(0,10);
+    var utcToday=utcTodayIso();
     if(state.tab==="ogula"){
       if(!dateFrom||!dateTo){showToast("Ogula posts require both start and end dates.",true);return}
       if(dateTo<dateFrom){showToast("End date must be on or after the start date.",true);return}
@@ -1937,12 +2228,6 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
         var upRes=await uploadStudentPhoto(state.uploadedFile,user.id);
         photoUrl=upRes.url;
         uploadedPath=upRes.path;
-      }else{
-        var rawUrl=String(fd.get("photo_url")||"").trim();
-        if(rawUrl){
-          photoUrl=safeHttps(rawUrl);
-          if(!photoUrl) throw new Error("Optional photo URL must start with https://");
-        }
       }
       var payload={
         post_type:state.tab,
@@ -1970,8 +2255,9 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
       if(res.error) throw res.error;
       state.showForm=false;
       state.uploadedFile=null;
+      state.previewUrl=null;
       state.city=payload.city;
-      showToast("Published live to Student Hub!");
+      showToast("Published! Pending verification badge.");
       await fetchPosts();
     }catch(err){
       if(uploadedPath){
@@ -1984,272 +2270,271 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
     }
   }
 
-  function renderForm(){
-    if(!state.showForm)return"";
+  function renderFormHtml(){
     var isOgula=state.tab==="ogula";
     var isHostel=state.tab==="hostel";
-    var labelTitle=isHostel?"Hostel Name / Heading":isOgula?"Room / Block Title":"Short Intro Heading";
-    return ''
-      +'<form id="dd-sh-post-form" class="dd-sh-post" style="display:flex;flex-direction:column;gap:9px;margin-bottom:14px">'
-      +'  <div style="display:flex;justify-content:space-between;align-items:center">'
-      +'    <strong style="font-size:13px">'+(isHostel?"List Student Hostel":isOgula?"Post Ogula Swap (Auto-Expires)":"Post Roommate Profile")+'</strong>'
-      +'    <button type="button" id="dd-sh-cancel-form" style="border:none;background:none;font-size:11px;font-weight:800;opacity:.7;cursor:pointer">Cancel</button>'
-      +'  </div>'
-      +'  <input class="dd-sh-inp" name="title" required maxlength="120" placeholder="'+esc(labelTitle)+' (e.g. Chikanda Self-Contained Hostel)">'
-      +'  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
-      +'    <select class="dd-sh-inp" name="city">'+DISTRICTS.slice(1).map(function(d){return '<option value="'+esc(d)+'"'+(d===(state.city==="All"?"Zomba":state.city)?" selected":"")+'>'+esc(d)+'</option>'}).join("")+'</select>'
-      +'    <input class="dd-sh-inp" name="area" required maxlength="80" placeholder="Area (e.g. Chikanda, Matawale)">'
-      +'  </div>'
-      +'  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
-      +'    <input class="dd-sh-inp" name="campus" maxlength="80" placeholder="Campus (e.g. UNIMA)">'
-      +'    <input class="dd-sh-inp" name="price_mwk" inputmode="numeric" placeholder="'+(isOgula?"Total / Period Price (MWK)":"Price / Month (MWK)")+'">'
-      +'  </div>'
-      +'  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
-      +'    <select class="dd-sh-inp" name="room_type"><option>Single Room</option><option>Double / Shared Room</option><option>Bedsitter</option><option>Whole Hostel Block</option></select>'
-      +'    <select class="dd-sh-inp" name="gender_pref"><option>Same Gender Only</option><option>Boys Only</option><option>Girls Only</option><option>Mixed / Any</option></select>'
-      +'  </div>'
-      +(isOgula?('  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px;border-radius:12px;background:rgba(245,158,81,0.14)">'
-      +'    <label style="font-size:10px;font-weight:800">From Date (Required)<input class="dd-sh-inp" style="margin-top:3px" type="date" name="date_from" required min="'+todayIso()+'"></label>'
-      +'    <label style="font-size:10px;font-weight:800">Until Date (Auto-Expires)<input class="dd-sh-inp" style="margin-top:3px" type="date" name="date_to" required min="'+todayIso()+'"></label>'
-      +'  </div>'
-      +'  <label style="font-size:11px;display:flex;align-items:center;gap:6px"><input type="checkbox" name="has_bonda"> Optional Bonda weeks included</label>'
-      +'  <input class="dd-sh-inp" name="bonda_note" maxlength="120" placeholder="Bonda details (optional)">'):'')
-      +(!isHostel&&!isOgula?('<select class="dd-sh-inp" name="habit"><option>Quiet / Early</option><option>Balanced / Flexible</option><option>Late-night Studier</option></select>'):'')
-      +'  <input class="dd-sh-inp" name="display_name" maxlength="80" placeholder="Your Name / Hostel Contact Name" value="'+esc((getProf()&&getProf().full_name)||"")+'">'
-      +'  <input class="dd-sh-inp" name="whatsapp_phone" required inputmode="numeric" placeholder="WhatsApp digits (e.g. 999123456)">'
-      +(isOgula||!isHostel?('<input class="dd-sh-inp" name="private_student_id" maxlength="60" placeholder="Student ID / Reg No. (private — Admin only)">'):'')
-      +'  <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:800;padding:10px;border-radius:12px;border:1.5px dashed rgba(128,74,138,0.45);cursor:pointer">'
-      +'    <span>\uD83D\uDCF7 Choose Photo from Phone (auto-compressed)</span>'
-      +'    <input id="dd-sh-photo-file" type="file" accept="image/jpeg,image/png,image/webp" style="font-size:11px;font-weight:500">'
-      +'    <span id="dd-sh-photo-name" style="font-size:10px;opacity:.75">'+(state.uploadedFile?esc(state.uploadedFile.name):"No file selected yet — JPG, PNG or WebP")+'</span>'
-      +'  </label>'
-      +'  <textarea class="dd-sh-inp" name="about_note" rows="2" maxlength="220" placeholder="Key details (water, power, gate lock, walking distance to campus)"></textarea>'
-      +'  <button type="submit" style="padding:11px;border-radius:12px;border:none;background:#2E0942;color:#fff;font-size:12px;font-weight:900;cursor:pointer">Publish Live</button>'
+    var p=getProf()||{};
+    return '<form id="dd-sh-form" class="dd-sh-post" style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px">'
+      +'<div style="display:flex;justify-content:space-between;align-items:center">'
+      +'  <strong style="font-size:14.5px">'+(isHostel?"List Verified Hostel":isOgula?"Post Ogula Swap":"Post Roommate Profile")+'</strong>'
+      +'  <button type="button" id="dd-sh-cancel-form" class="dd-sh-btn-ghost" style="min-width:44px;min-height:44px;padding:4px 14px">Cancel</button>'
+      +'</div>'
+      +'<input class="dd-sh-inp" name="title" required maxlength="80" placeholder="'+(isHostel?"Hostel Name (e.g. Chikanda Self-Contained)":isOgula?"Ogula Space (e.g. UNIMA Annex Bedspace)":"Headline (e.g. Quiet CS Student, Matawale)")+'" aria-label="Title">'
+      +'<div class="dd-sh-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
+      +'  <select class="dd-sh-inp" name="city" aria-label="City">'+CITIES.filter(function(c){return c!=="All"}).map(function(c){return '<option value="'+esc(c)+'"'+(state.city===c?' selected':'')+'>'+esc(c)+'</option>'}).join("")+'</select>'
+      +'  <input class="dd-sh-inp" name="area" required placeholder="Area (e.g. Chikanda)" aria-label="Area">'
+      +'</div>'
+      +'<div class="dd-sh-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
+      +'  <input class="dd-sh-inp" name="campus" required placeholder="Campus (e.g. UNIMA)" aria-label="Campus">'
+      +'  <input class="dd-sh-inp" name="price_mwk" inputmode="numeric" placeholder="'+(isOgula?"Total Price (MWK)":"Price / Month (MWK)")+'" aria-label="Price MWK">'
+      +'</div>'
+      +'<div class="dd-sh-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
+      +'  <select class="dd-sh-inp" name="room_type" aria-label="Room type"><option>Single Room</option><option>Shared Room</option><option>Self-Contained</option><option>Bedspace</option></select>'
+      +'  <select class="dd-sh-inp" name="gender_pref" aria-label="Gender preference"><option>Female Only</option><option>Male Only</option><option>Same Gender Only</option><option>Any Gender</option></select>'
+      +'</div>'
+      +(isOgula?'<div class="dd-sh-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label style="font-size:11px;font-weight:800">From<input class="dd-sh-inp" style="margin-top:4px" type="date" name="date_from" required></label><label style="font-size:11px;font-weight:800">Until (UTC Auto-Expiry)<input class="dd-sh-inp" style="margin-top:4px" type="date" name="date_to" required></label></div><label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700"><input type="checkbox" name="has_bonda"> Includes Bonda (shared space)</label>':'')
+      +'<input class="dd-sh-inp" name="display_name" required value="'+esc(p.full_name||"")+'" placeholder="Your Display Name" aria-label="Display name">'
+      +'<input class="dd-sh-inp" name="whatsapp_phone" required inputmode="numeric" placeholder="9 Malawi WhatsApp digits (e.g. 999123456)" aria-label="WhatsApp phone">'
+      +(isHostel?'':'<input class="dd-sh-inp" name="private_student_id" maxlength="60" placeholder="Student ID / Reg # (private — Admin only)" aria-label="Private student ID">')
+      +'<label class="dd-sh-dropzone" id="dd-sh-dropzone">'
+      +'  <input type="file" id="dd-sh-photo-file" accept="image/jpeg,image/png,image/webp" style="display:none">'
+      +(state.previewUrl?'<img src="'+esc(state.previewUrl)+'" alt="Selected preview" style="width:100%;max-height:160px;object-fit:cover;border-radius:12px"><span style="font-size:11px;font-weight:800;color:#B45309">Tap to replace photo</span>':'<span style="font-size:13px;font-weight:900">Tap to add photo from phone</span><span style="font-size:11px;color:var(--sh-muted)">JPG, PNG, or WebP — auto-compressed</span>')
+      +'</label>'
+      +'<textarea class="dd-sh-inp" name="about_note" rows="3" maxlength="220" placeholder="Safety &amp; key details (water, power, gate lock, study habits)"></textarea>'
+      +'<button type="submit" class="dd-sh-btn-plum">Publish Live</button>'
       +'</form>';
   }
 
-  function renderCard(p){
-    var canManage=Boolean(p.is_owner||isAdmin());
+  function renderPostCard(p){
     var left=p.post_type==="ogula"?daysLeft(p.date_to):null;
     var photo=safeHttps(p.photo_url);
     var cleanPhone=String(p.whatsapp_phone||"").replace(/\D/g,"");
-    var hasContact=/^265[0-9]{9}$/.test(cleanPhone);
-    var wa=hasContact?"https://wa.me/"+cleanPhone+"?text="+encodeURIComponent("Hi "+p.display_name+", I saw your "+p.post_type+" post ("+(p.title||p.area)+") on DingDong Student Hub."):"";
-    var tel=hasContact?"tel:+"+cleanPhone:"";
-    return ''
-      +'<article class="dd-sh-post">'
-      +(photo?'<img src="'+esc(photo)+'" alt="" loading="lazy" style="width:100%;height:170px;object-fit:cover;border-radius:12px;margin-bottom:10px" onerror="this.style.display=\'none\'">':'')
-      +'  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">'
-      +'    <div style="min-width:0">'
-      +'      <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:5px">'
-      +'        <span style="padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(109,43,120,0.12);color:#6D2B78">'+esc(p.post_type.toUpperCase())+'</span>'
-      +(p.verification_status==="verified"?'<span style="padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(16,185,129,0.14);color:#047857">Verified</span>':'<span style="padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(107,114,128,0.12);color:#4B5563">Unverified</span>')
-      +(left!==null?'<span style="padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(245,158,81,0.22);color:#9A3412">'+(left<=0?"Ends today":left+"d left")+'</span>':'')
-      +'      </div>'
-      +'      <h4 style="margin:0;font-size:14px;font-weight:900;line-height:1.25">'+esc(p.title||p.area)+'</h4>'
-      +'      <div style="font-size:11px;opacity:.75;margin-top:2px">'+esc(p.area)+', '+esc(p.city)+(p.campus?' \u00B7 '+esc(p.campus):'')+'</div>'
+    var isVerified=p.verification_status==="verified";
+    var isOwn=!!p.is_owner;
+    var canManage=isOwn||isAdmin();
+    return '<article class="dd-sh-post" style="margin-bottom:12px">'
+      +(photo?'<img src="'+esc(photo)+'" alt="'+esc(p.title||"Student listing")+'" loading="lazy" width="400" height="176" style="width:100%;height:176px;object-fit:cover;border-radius:14px;margin-bottom:10px;background:rgba(58,3,83,.08)">':'')
+      +'<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">'
+      +'  <div>'
+      +'    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:5px">'
+      +'      <span class="dd-sh-badge '+(isVerified?"dd-sh-badge-ok":"dd-sh-badge-wait")+'">'+(isVerified?"Verified Student":"Pending Check")+'</span>'
+      +(p.gender_pref?'<span class="dd-sh-badge" style="background:rgba(58,3,83,.08);color:var(--sh-ink)">'+esc(p.gender_pref)+'</span>':'')
+      +(left!==null?'<span class="dd-sh-badge '+(left<=3?"dd-sh-badge-exp":"dd-sh-badge-wait")+'">'+(left>0?(left+"d left"):"Expiring")+'</span>':'')
       +'    </div>'
-      +'    <div style="text-align:right;white-space:nowrap">'
-      +'      <div style="font-size:13px;font-weight:900;color:#6D2B78">'+esc(fmtMwk(p.price_mwk))+'</div>'
-      +'      <div style="font-size:10px;opacity:.65">'+esc(p.billing_period||"month")+'</div>'
-      +'    </div>'
+      +'    <h3 style="margin:0;font-size:15.5px;font-weight:900;line-height:1.25">'+esc(p.title)+'</h3>'
+      +'    <div style="font-size:12px;color:var(--sh-muted);margin-top:3px">'+esc(p.campus)+' \u00B7 '+esc(p.area)+', '+esc(p.city)+'</div>'
       +'  </div>'
-      +'  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;font-size:10px;font-weight:700;opacity:.82">'
-      +'    <span>'+esc(p.room_type||"")+'</span>'
-      +'    <span>\u00B7 '+esc(p.gender_pref||"")+'</span>'
-      +(p.habit?'<span>\u00B7 '+esc(p.habit)+'</span>':'')
-      +(p.date_from&&p.date_to?'<span>\u00B7 '+esc(p.date_from)+' \u2192 '+esc(p.date_to)+'</span>':'')
-      +(p.has_bonda?'<span style="color:#B45309">\u00B7 Bonda available</span>':'')
+      +'  <div style="text-align:right;flex:0 0 auto">'
+      +'    <div style="font-size:13.5px;font-weight:900;color:var(--sh-plum)">'+esc(fmtMwk(p.price_mwk))+'</div>'
+      +'    <div style="font-size:10.5px;color:var(--sh-muted)">'+esc(p.billing_period||"month")+'</div>'
       +'  </div>'
-      +(p.about_note?'<p style="margin:8px 0 0;font-size:12px;line-height:1.45;opacity:.88">'+esc(p.about_note)+'</p>':'')
-      +'  <div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:11px">'
-      +(hasContact
-        ?('<a href="'+esc(wa)+'" target="_blank" rel="noopener noreferrer" style="flex:1;min-width:110px;text-align:center;padding:8px 10px;border-radius:10px;background:#16A34A;color:#fff;font-size:11px;font-weight:800;text-decoration:none">WhatsApp</a>'
-         +'<a href="'+esc(tel)+'" style="flex:1;min-width:90px;text-align:center;padding:8px 10px;border-radius:10px;background:rgba(46,9,66,0.09);color:inherit;font-size:11px;font-weight:800;text-decoration:none">Call</a>')
-        :('<span style="flex:1;text-align:center;padding:8px 10px;border-radius:10px;background:rgba(46,9,66,0.08);font-size:11px;font-weight:800;opacity:.8">Sign in to view contact</span>'))
-      +(canManage?'<button type="button" data-dd-mark-taken="'+esc(p.id)+'" style="padding:8px 11px;border-radius:10px;border:none;background:#DC2626;color:#fff;font-size:11px;font-weight:800;cursor:pointer">Mark Taken</button>':'')
-      +(canManage?'<button type="button" data-dd-del-post="'+esc(p.id)+'" style="padding:8px 10px;border-radius:10px;border:1px solid rgba(220,38,38,0.35);background:transparent;color:#DC2626;font-size:11px;font-weight:800;cursor:pointer">Delete</button>':'')
-      +'  </div>'
+      +'</div>'
+      +(p.about_note?'<p style="font-size:12.5px;line-height:1.45;margin:8px 0 0;color:var(--sh-ink)">'+esc(p.about_note)+'</p>':'')
+      +'<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">'
+      +(cleanPhone?'<a href="https://wa.me/'+esc(cleanPhone)+'?text='+encodeURIComponent("Hi "+p.display_name+", I saw your "+p.post_type+" post on DingDong Student Hub: "+p.title)+'" target="_blank" rel="noopener noreferrer" class="dd-sh-btn-gold" style="flex:1;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">Message on WhatsApp</a>':'<button type="button" data-dd-sh-signin="1" class="dd-sh-btn-gold" style="flex:1">Sign in to view WhatsApp</button>')
+      +(canManage?'<button type="button" data-dd-sh-taken="'+esc(p.id)+'" class="dd-sh-btn-ghost">Taken</button><button type="button" data-dd-sh-del="'+esc(p.id)+'" class="dd-sh-btn-danger">Delete</button>':'')
+      +'</div>'
       +'</article>';
   }
 
   function renderHubBody(){
     var body=document.getElementById("dd-sh-body");
     if(!body)return;
-    var tabMeta=TABS.find(function(t){return t.id===state.tab})||TABS[0];
-    var html=renderForm();
-    if(state.error){
-      html+='<div class="dd-sh-post" style="border-color:#DC2626;color:#991B1B;font-size:12px;margin-bottom:12px"><strong>Backend notice:</strong> '+esc(state.error)+'</div>';
-    }else if(state.loading){
-      html+='<div style="text-align:center;padding:34px 12px;font-size:12px;opacity:.7">Loading live Student Hub feed...</div>';
-    }else if(!state.posts.length){
-      html+='<div class="dd-sh-post" style="text-align:center;padding:32px 16px">'
-        +'<div style="font-size:15px;font-weight:900;margin-bottom:4px">'+esc(tabMeta.empty)+'</div>'
-        +'<div style="font-size:12px;opacity:.72;margin-bottom:12px">'+esc(tabMeta.sub)+'</div>'
-        +'<button type="button" id="dd-sh-empty-post" style="padding:9px 14px;border-radius:12px;border:none;background:#F59E51;color:#1A0426;font-size:12px;font-weight:900;cursor:pointer">+ Be the first to post</button>'
+    var q=state.search.trim().toLowerCase();
+    var filtered=state.posts.filter(function(p){
+      if(state.tab==="roommate"&&state.genderFilter!=="All"&&String(p.gender_pref||"")!==state.genderFilter)return false;
+      if(!q)return true;
+      return (String(p.title||"")+" "+String(p.campus||"")+" "+String(p.area||"")+" "+String(p.city||"")+" "+String(p.about_note||"")).toLowerCase().indexOf(q)!==-1;
+    });
+    var html="";
+    if(state.showForm) html+=renderFormHtml();
+    if(state.tab==="roommate"){
+      html+='<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none">'
+        +["All","Female Only","Male Only","Same Gender Only"].map(function(g){
+          return '<button type="button" class="dd-sh-chip '+(state.genderFilter===g?"active":"")+'" data-dd-sh-gf="'+esc(g)+'">'+esc(g)+'</button>';
+        }).join("")+'</div>';
+    }
+    if(state.loading){
+      html+='<div class="dd-sh-post" style="text-align:center;padding:28px;font-size:13px;color:var(--sh-muted)">Loading live campus posts...</div>';
+    }else if(!filtered.length){
+      var emptyMsg=state.tab==="hostel"?"No verified student hostels posted yet.":state.tab==="ogula"?"No active Ogula swaps right now.":"No roommate profiles match yet.";
+      html+='<div class="dd-sh-post" style="text-align:center;padding:28px 16px">'
+        +'<div style="font-size:16px;font-weight:900;margin-bottom:5px">'+emptyMsg+'</div>'
+        +'<div style="font-size:12.5px;color:var(--sh-muted);margin-bottom:14px">'+(state.tab==="hostel"?"Only Verified Landlords can list hostels to keep students safe.":"Verify your Student ID privately and be the first to post.")+'</div>'
+        +'<button type="button" id="dd-sh-empty-cta" class="dd-sh-btn-gold">'+(state.tab==="hostel"?"+ List Verified Hostel":"+ Be the first to post")+'</button>'
         +'</div>';
     }else{
-      html+='<div style="display:flex;flex-direction:column;gap:11px">'+state.posts.map(renderCard).join("")+'</div>';
+      html+=filtered.map(renderPostCard).join("");
     }
     body.innerHTML=html;
 
-    var form=document.getElementById("dd-sh-post-form");
-    if(form){
-      form.onsubmit=function(e){e.preventDefault();submitForm(form)};
-      var cf=document.getElementById("dd-sh-cancel-form");
-      if(cf) cf.onclick=function(){state.showForm=false;state.uploadedFile=null;renderHubBody()};
-      var fi=document.getElementById("dd-sh-photo-file");
-      if(fi) fi.onchange=function(){
-        state.uploadedFile=(fi.files&&fi.files[0])||null;
-        var nm=document.getElementById("dd-sh-photo-name");
-        if(nm) nm.textContent=state.uploadedFile?("Selected: "+state.uploadedFile.name):"No file selected yet";
-      };
-    }
-    var ep=document.getElementById("dd-sh-empty-post");
-    if(ep) ep.onclick=function(){
-      if(!getUser()){showToast("Please sign in first to post.",true);return}
-      state.showForm=true;renderHubBody();
+    var cancelBtn=document.getElementById("dd-sh-cancel-form");
+    if(cancelBtn) cancelBtn.onclick=function(){state.showForm=false;state.uploadedFile=null;state.previewUrl=null;renderHubBody()};
+    var emptyCta=document.getElementById("dd-sh-empty-cta");
+    if(emptyCta) emptyCta.onclick=handlePostClick;
+    var form=document.getElementById("dd-sh-form");
+    if(form) form.onsubmit=submitPost;
+    var pf=document.getElementById("dd-sh-photo-file");
+    if(pf) pf.onchange=function(e){
+      var f=e.target.files&&e.target.files[0];
+      if(f){
+        if(!ALLOWED_IMAGE_MIME[f.type]){showToast("Only JPG, PNG, or WebP images are allowed.",true);return}
+        state.uploadedFile=f;
+        try{if(state.previewUrl)URL.revokeObjectURL(state.previewUrl);state.previewUrl=URL.createObjectURL(f)}catch(err){console.warn("[dd] preview:",err)}
+        renderHubBody();
+      }
     };
-    body.querySelectorAll("[data-dd-mark-taken]").forEach(function(b){
-      b.onclick=function(){markTaken(b.getAttribute("data-dd-mark-taken"))};
+    body.querySelectorAll("[data-dd-sh-gf]").forEach(function(b){
+      b.onclick=function(){state.genderFilter=b.getAttribute("data-dd-sh-gf");renderHubBody()};
     });
-    body.querySelectorAll("[data-dd-del-post]").forEach(function(b){
-      b.onclick=function(){deletePost(b.getAttribute("data-dd-del-post"),false)};
+    body.querySelectorAll("[data-dd-sh-signin]").forEach(function(b){
+      b.onclick=openAuthModal;
+    });
+    body.querySelectorAll("[data-dd-sh-taken]").forEach(function(b){
+      b.onclick=function(){markTaken(b.getAttribute("data-dd-sh-taken"))};
+    });
+    body.querySelectorAll("[data-dd-sh-del]").forEach(function(b){
+      b.onclick=function(){deletePost(b.getAttribute("data-dd-sh-del"),false)};
     });
   }
 
   function renderAdminBody(){
-    var body=document.getElementById("dd-admin-sh-body");
+    var body=document.getElementById("dd-adm-sh-body");
     if(!body)return;
-    if(state.adminLoading){body.innerHTML='<div style="text-align:center;padding:30px;font-size:12px;opacity:.7">Loading Student Hub moderation queue...</div>';return}
+    if(state.adminLoading){body.innerHTML='<div style="text-align:center;padding:30px;font-size:12.5px">Loading Student Hub moderation queue...</div>';return}
     var rows=state.adminPosts.filter(function(p){
-      if(state.adminFilter==="pending") return p.verification_status==="pending";
-      if(state.adminFilter==="all") return true;
-      return p.post_type===state.adminFilter;
+      if(state.adminTab==="pending") return p.verification_status==="pending";
+      if(state.adminTab==="removed") return p.status==="removed";
+      return true;
     });
-    if(!rows.length){
-      body.innerHTML='<div class="dd-sh-post" style="text-align:center;padding:28px;font-size:12px;opacity:.75">No Student Hub posts match this filter yet.</div>';
-      return;
-    }
-    body.innerHTML='<div style="display:flex;flex-direction:column;gap:10px">'+rows.map(function(p){
-      var photo=safeHttps(p.photo_url);
-      return ''
-        +'<div class="dd-sh-post">'
-        +(photo?'<img src="'+esc(photo)+'" alt="" style="width:100%;height:140px;object-fit:cover;border-radius:10px;margin-bottom:8px">':'')
-        +'  <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">'
-        +'    <div>'
-        +'      <div style="font-size:10px;font-weight:800;text-transform:uppercase;color:#6D2B78">'+esc(p.post_type)+' \u00B7 '+esc(p.status)+' \u00B7 '+esc(p.verification_status)+'</div>'
-        +'      <div style="font-size:14px;font-weight:900;margin-top:2px">'+esc(p.title||p.area)+'</div>'
-        +'      <div style="font-size:11px;opacity:.8">'+esc(p.display_name)+' \u00B7 '+esc(p.area)+', '+esc(p.city)+' \u00B7 '+esc(fmtMwk(p.price_mwk))+'</div>'
-        +'      <div style="font-size:10.5px;margin-top:4px;padding:4px 8px;border-radius:8px;background:rgba(128,74,138,0.1)">'
-        +'        <strong>Phone:</strong> '+esc(p.whatsapp_phone)+' &nbsp;|&nbsp; <strong>Private Student ID:</strong> '+esc(p.private_student_id||"None provided")
-        +'      </div>'
-        +(p.date_from&&p.date_to?'<div style="font-size:10.5px;opacity:.8;margin-top:3px">Ogula dates: '+esc(p.date_from)+' \u2192 '+esc(p.date_to)+'</div>':'')
-        +'    </div>'
-        +'  </div>'
-        +'  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">'
-        +(p.verification_status!=="verified"
-          ?'<button type="button" data-adm-verify="'+esc(p.id)+'" style="padding:7px 11px;border-radius:9px;border:none;background:#059669;color:#fff;font-size:11px;font-weight:800;cursor:pointer">Verify</button>'
-          :'<button type="button" data-adm-unverify="'+esc(p.id)+'" style="padding:7px 11px;border-radius:9px;border:1px solid #059669;background:transparent;color:#059669;font-size:11px;font-weight:800;cursor:pointer">Unverify</button>')
-        +(p.status==="active"?'<button type="button" data-adm-remove="'+esc(p.id)+'" style="padding:7px 11px;border-radius:9px;border:none;background:#D97706;color:#fff;font-size:11px;font-weight:800;cursor:pointer">Remove</button>':'<button type="button" data-adm-restore="'+esc(p.id)+'" style="padding:7px 11px;border-radius:9px;border:none;background:#2E0942;color:#fff;font-size:11px;font-weight:800;cursor:pointer">Restore</button>')
-        +'    <button type="button" data-adm-del="'+esc(p.id)+'" style="padding:7px 11px;border-radius:9px;border:none;background:#DC2626;color:#fff;font-size:11px;font-weight:800;cursor:pointer">Delete</button>'
-        +'  </div>'
-        +'</div>';
-    }).join("")+'</div>';
-
-    body.querySelectorAll("[data-adm-verify]").forEach(function(b){b.onclick=function(){adminSetFields(b.getAttribute("data-adm-verify"),{verification_status:"verified"},"verify")}});
-    body.querySelectorAll("[data-adm-unverify]").forEach(function(b){b.onclick=function(){adminSetFields(b.getAttribute("data-adm-unverify"),{verification_status:"pending"},"unverify")}});
-    body.querySelectorAll("[data-adm-remove]").forEach(function(b){b.onclick=function(){adminSetFields(b.getAttribute("data-adm-remove"),{status:"removed"},"remove")}});
-    body.querySelectorAll("[data-adm-restore]").forEach(function(b){b.onclick=function(){adminSetFields(b.getAttribute("data-adm-restore"),{status:"active"},"restore")}});
-    body.querySelectorAll("[data-adm-del]").forEach(function(b){b.onclick=function(){deletePost(b.getAttribute("data-adm-del"),true)}});
+    if(!rows.length){body.innerHTML='<div class="dd-sh-post" style="text-align:center;padding:28px;font-size:12.5px">No posts in this moderation filter.</div>';return}
+    body.innerHTML=rows.map(function(p){
+      var vBadge=p.verification_status==="verified"?"dd-sh-badge-ok":"dd-sh-badge-wait";
+      var sBadge=p.status==="removed"?"dd-sh-badge-rem":"dd-sh-badge-ok";
+      return '<div class="dd-sh-post" style="margin-bottom:10px">'
+        +'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">'
+        +'  <div><div style="font-weight:900;font-size:14px">'+esc(p.title)+' <span style="font-size:11px;color:var(--sh-muted,#5D476A)">('+esc(p.post_type)+')</span></div>'
+        +'  <div style="font-size:11.5px;color:var(--sh-muted)">'+esc(p.display_name)+' \u00B7 '+esc(p.area)+', '+esc(p.city)+' \u00B7 '+esc(fmtMwk(p.price_mwk))+'</div></div>'
+        +'  <div style="display:flex;gap:4px"><span class="dd-sh-badge '+vBadge+'">'+esc(p.verification_status)+'</span><span class="dd-sh-badge '+sBadge+'">'+esc(p.status)+'</span></div>'
+        +'</div>'
+        +'<div style="font-size:11.5px;margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(58,3,83,.06)"><strong>Phone:</strong> '+esc(p.whatsapp_phone)+' &nbsp;|&nbsp; <strong>Private ID:</strong> '+esc(p.private_student_id||"None")+'</div>'
+        +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">'
+        +(p.verification_status==="verified"?'<button type="button" class="dd-sh-btn-ghost" data-adm-act="unverify" data-id="'+esc(p.id)+'">Unverify</button>':'<button type="button" class="dd-sh-btn-gold" data-adm-act="verify" data-id="'+esc(p.id)+'">Verify Student</button>')
+        +(p.status==="removed"?'<button type="button" class="dd-sh-btn-plum" data-adm-act="restore" data-id="'+esc(p.id)+'">Restore</button>':'<button type="button" class="dd-sh-btn-ghost" data-adm-act="remove" data-id="'+esc(p.id)+'">Remove</button>')
+        +'<button type="button" class="dd-sh-btn-danger" data-adm-act="delete" data-id="'+esc(p.id)+'">Delete</button>'
+        +'</div></div>';
+    }).join("");
+    body.querySelectorAll("[data-adm-act]").forEach(function(b){
+      b.onclick=function(){
+        var act=b.getAttribute("data-adm-act"),id=b.getAttribute("data-id");
+        if(act==="verify") adminUpdatePost(id,{verification_status:"verified"},"verify");
+        else if(act==="unverify") adminUpdatePost(id,{verification_status:"pending"},"unverify");
+        else if(act==="remove") adminUpdatePost(id,{status:"removed"},"remove");
+        else if(act==="restore") adminUpdatePost(id,{status:"active"},"restore");
+        else if(act==="delete") deletePost(id,true);
+      };
+    });
   }
 
   function openAdminConsole(){
     if(!isAdmin()){showToast("Admin access required.",true);return}
     state.adminOpen=true;
     var old=document.getElementById("dd-admin-sh-overlay");
-    if(old) old.remove();
+    if(old)old.remove();
     var ov=document.createElement("div");
     ov.id="dd-admin-sh-overlay";
-    ov.innerHTML=''
-      +'<div class="dd-sh-wrap">'
-      +'  <div class="dd-sh-head">'
-      +'    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px">'
-      +'      <div>'
-      +'        <div style="font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#F59E51">Admin Moderation Queue</div>'
-      +'        <div style="font-size:19px;font-weight:900;line-height:1.1">Student Hub Console</div>'
-      +'      </div>'
-      +'      <button type="button" id="dd-adm-sh-close" style="padding:7px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.12);color:#fff;font-size:11px;font-weight:800;cursor:pointer">Close</button>'
-      +'    </div>'
-      +'    <div style="display:flex;gap:5px;flex-wrap:wrap">'
-      +[["all","All"],["pending","Pending"],["hostel","Hostels"],["roommate","Roommates"],["ogula","Ogula"]].map(function(f){
-        return '<button type="button" data-adm-flt="'+f[0]+'" style="padding:6px 11px;border-radius:999px;border:none;font-size:11px;font-weight:800;cursor:pointer;background:'+(state.adminFilter===f[0]?"#F59E51":"rgba(255,255,255,0.14)")+';color:'+(state.adminFilter===f[0]?"#1A0426":"#fff")+'">'+f[1]+'</button>';
-      }).join("")
-      +'    </div>'
-      +'  </div>'
-      +'  <div id="dd-admin-sh-body" style="padding:12px 14px"></div>'
-      +'</div>';
+    ov.setAttribute("role","dialog");
+    ov.setAttribute("aria-modal","true");
+    ov.innerHTML='<div class="dd-sh-hero">'
+      +'<div class="dd-sh-top">'
+      +'  <div><div style="font-size:10.5px;font-weight:900;color:#FCD34D;text-transform:uppercase">Master Admin</div><div style="font-size:20px;font-weight:900">Student Hub Moderation</div></div>'
+      +'  <button type="button" id="dd-adm-sh-close" class="dd-sh-icon-btn">Close</button>'
+      +'</div>'
+      +'<div class="dd-sh-tabs">'
+      +'  <button type="button" class="dd-sh-tab '+(state.adminTab==="all"?"active":"")+'" data-adm-tab="all">All</button>'
+      +'  <button type="button" class="dd-sh-tab '+(state.adminTab==="pending"?"active":"")+'" data-adm-tab="pending">Pending ID</button>'
+      +'  <button type="button" class="dd-sh-tab '+(state.adminTab==="removed"?"active":"")+'" data-adm-tab="removed">Removed</button>'
+      +'</div></div>'
+      +'<div id="dd-adm-sh-body" style="padding:14px"></div>';
     document.body.appendChild(ov);
     document.getElementById("dd-adm-sh-close").onclick=function(){state.adminOpen=false;ov.remove()};
-    ov.querySelectorAll("[data-adm-flt]").forEach(function(b){
-      b.onclick=function(){
-        state.adminFilter=b.getAttribute("data-adm-flt");
-        openAdminConsole();
-      };
+    ov.querySelectorAll("[data-adm-tab]").forEach(function(b){
+      b.onclick=function(){state.adminTab=b.getAttribute("data-adm-tab");openAdminConsole()};
     });
-    startSync();
     fetchAdminPosts();
   }
 
   function openHub(tab){
-    state.open=true;
+    injectStyles();
     if(tab) state.tab=tab;
+    state.open=true;
     var old=document.getElementById("dd-student-hub-overlay");
-    if(old) old.remove();
+    if(old)old.remove();
+    var user=getUser();
     var ov=document.createElement("div");
     ov.id="dd-student-hub-overlay";
-    ov.innerHTML=''
-      +'<div class="dd-sh-wrap">'
-      +'  <div class="dd-sh-head">'
-      +'    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px">'
-      +'      <div>'
-      +'        <div style="font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#F59E51">Separate Student Feed</div>'
-      +'        <div style="font-size:19px;font-weight:900;line-height:1.1">Student Hub</div>'
-      +'      </div>'
-      +'      <div style="display:flex;gap:7px">'
-      +(isAdmin()?'<button type="button" id="dd-sh-mod-btn" style="padding:7px 10px;border-radius:10px;border:1px solid rgba(245,158,81,0.6);background:rgba(245,158,81,0.18);color:#FCD34D;font-size:11px;font-weight:800;cursor:pointer">Moderate</button>':'')
-      +'        <button type="button" id="dd-sh-add-btn" style="padding:7px 11px;border-radius:10px;border:none;background:#F59E51;color:#1A0426;font-size:11px;font-weight:900;cursor:pointer">+ Post</button>'
-      +'        <button type="button" id="dd-sh-close-btn" style="padding:7px 11px;border-radius:10px;border:1px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.12);color:#fff;font-size:11px;font-weight:800;cursor:pointer">Normal Housing</button>'
-      +'      </div>'
-      +'    </div>'
-      +'    <div style="display:flex;gap:5px;padding:4px;border-radius:14px;background:rgba(0,0,0,0.22)">'
-      +TABS.map(function(t){return '<button type="button" class="dd-sh-tab'+(t.id===state.tab?" active":"")+'" data-dd-sh-tab="'+t.id+'">'+esc(t.label)+'</button>'}).join("")
-      +'    </div>'
+    ov.setAttribute("role","region");
+    ov.setAttribute("aria-label","DingDong Student Hub");
+    ov.innerHTML='<div class="dd-sh-hero">'
+      +'<div class="dd-sh-top">'
+      +'  <div style="min-width:0"><div style="font-size:10px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:#FCD34D">DingDong Malawi</div><div style="font-size:21px;font-weight:900;line-height:1.1">Student Hub</div></div>'
+      +'  <div style="display:flex;align-items:center;gap:6px">'
+      +(isAdmin()?'<button type="button" id="dd-sh-mod-btn" class="dd-sh-icon-btn" aria-label="Open Moderation Console">Mod</button>':'')
+      +'    <button type="button" id="dd-sh-rooms-btn" class="dd-sh-icon-btn" aria-label="Switch Room">Rooms \u21C4</button>'
+      +(user?'<button type="button" id="dd-sh-acc-btn" class="dd-sh-avatar-btn" aria-label="Account and Settings">'+esc(userInitials())+'</button>':'<button type="button" id="dd-sh-signin-btn" class="dd-sh-avatar-btn">Sign In</button>')
       +'  </div>'
-      +'  <div style="padding:12px 14px 0;display:flex;gap:6px;overflow-x:auto">'
-      +DISTRICTS.map(function(d){return '<button type="button" data-dd-sh-city="'+esc(d)+'" style="white-space:nowrap;padding:6px 11px;border-radius:999px;font-size:11px;font-weight:800;cursor:pointer;border:1px solid rgba(128,74,138,0.25);background:'+(d===state.city?"#2E0942":"transparent")+';color:'+(d===state.city?"#fff":"inherit")+'">'+esc(d)+'</button>'}).join("")
-      +'  </div>'
-      +'  <div id="dd-sh-body" style="padding:12px 14px"></div>'
-      +'</div>';
+      +'</div>'
+      +'<input id="dd-sh-search-inp" class="dd-sh-search" style="margin-top:12px" value="'+esc(state.search)+'" placeholder="Search UNIMA, Chikanda, Matawale, hostel..." aria-label="Search Student Hub">'
+      +'<div class="dd-sh-stats">'
+      +'  <div class="dd-sh-stat"><div id="dd-sh-cnt-hostel" style="font-size:16px;font-weight:900;color:#FCD34D">'+state.allCounts.hostel+'</div><div style="font-size:10px;opacity:.82;font-weight:700">Hostels</div></div>'
+      +'  <div class="dd-sh-stat"><div id="dd-sh-cnt-roommate" style="font-size:16px;font-weight:900;color:#FCD34D">'+state.allCounts.roommate+'</div><div style="font-size:10px;opacity:.82;font-weight:700">Roommates</div></div>'
+      +'  <div class="dd-sh-stat"><div id="dd-sh-cnt-ogula" style="font-size:16px;font-weight:900;color:#FCD34D">'+state.allCounts.ogula+'</div><div style="font-size:10px;opacity:.82;font-weight:700">Ogula</div></div>'
+      +'</div>'
+      +'<div class="dd-sh-tabs" role="tablist">'
+      +'  <button type="button" role="tab" aria-selected="'+(state.tab==="hostel")+'" class="dd-sh-tab '+(state.tab==="hostel"?"active":"")+'" data-dd-sh-tab="hostel">Hostels</button>'
+      +'  <button type="button" role="tab" aria-selected="'+(state.tab==="roommate")+'" class="dd-sh-tab '+(state.tab==="roommate"?"active":"")+'" data-dd-sh-tab="roommate">Roommates</button>'
+      +'  <button type="button" role="tab" aria-selected="'+(state.tab==="ogula")+'" class="dd-sh-tab '+(state.tab==="ogula"?"active":"")+'" data-dd-sh-tab="ogula">Ogula</button>'
+      +'</div>'
+      +'</div>'
+      +'<div class="dd-sh-verify-bar">'
+      +'  <div><div style="font-size:12px;font-weight:900">Safety First: Verify Your Student ID</div><div style="font-size:11px;color:var(--sh-muted)">Private vault check protects female &amp; campus clients.</div></div>'
+      +'  <button type="button" id="dd-sh-verify-cta" class="dd-sh-btn-gold" style="min-height:40px;padding:6px 12px;flex:0 0 auto">Verify</button>'
+      +'</div>'
+      +'<div class="dd-sh-cities" role="group" aria-label="Filter by city">'
+      +CITIES.map(function(c){return '<button type="button" class="dd-sh-chip '+(state.city===c?"active":"")+'" data-dd-sh-city="'+esc(c)+'">'+esc(c)+'</button>'}).join("")
+      +'</div>'
+      +'<div id="dd-sh-body" style="padding:10px 14px 20px"></div>'
+      +'<button type="button" id="dd-sh-fab" class="dd-sh-fab" aria-label="Post to Student Hub">+ Post</button>'
+      +'<nav class="dd-sh-bnav" aria-label="Student Hub navigation">'
+      +'  <button type="button" class="dd-sh-bnav-btn '+(state.tab==="hostel"?"active":"")+'" data-dd-sh-tab="hostel"><span style="font-size:15px">⌂</span><span>Hostels</span></button>'
+      +'  <button type="button" class="dd-sh-bnav-btn '+(state.tab==="roommate"?"active":"")+'" data-dd-sh-tab="roommate"><span style="font-size:15px">◎</span><span>Roommates</span></button>'
+      +'  <button type="button" class="dd-sh-bnav-btn '+(state.tab==="ogula"?"active":"")+'" data-dd-sh-tab="ogula"><span style="font-size:15px">⇄</span><span>Ogula</span></button>'
+      +'  <button type="button" id="dd-sh-bnav-acc" class="dd-sh-bnav-btn"><span style="font-size:15px">◉</span><span>'+(user?"Account":"Sign In")+'</span></button>'
+      +'</nav>';
     document.body.appendChild(ov);
 
-    document.getElementById("dd-sh-close-btn").onclick=function(){
-      state.open=false;state.showForm=false;state.uploadedFile=null;stopSync();ov.remove();
+    document.getElementById("dd-sh-rooms-btn").onclick=function(){
+      state.open=false;state.showForm=false;stopSync();ov.remove();
       try{history.pushState({ddRoom:"rooms"},"","#/rooms")}catch(err){console.warn("[dd] history:",err)}
       showChooser();
     };
     var modBtn=document.getElementById("dd-sh-mod-btn");
-    if(modBtn) modBtn.onclick=function(){openAdminConsole()};
-    document.getElementById("dd-sh-add-btn").onclick=function(){
-      if(!getUser()){showToast("Please sign in first to post in Student Hub.",true);return}
-      state.showForm=!state.showForm;
-      if(!state.showForm) state.uploadedFile=null;
+    if(modBtn) modBtn.onclick=openAdminConsole;
+    var accBtn=document.getElementById("dd-sh-acc-btn");
+    if(accBtn) accBtn.onclick=openAccountDrawer;
+    var signBtn=document.getElementById("dd-sh-signin-btn");
+    if(signBtn) signBtn.onclick=openAuthModal;
+    document.getElementById("dd-sh-bnav-acc").onclick=openAccountDrawer;
+    document.getElementById("dd-sh-verify-cta").onclick=openAccountDrawer;
+    document.getElementById("dd-sh-fab").onclick=handlePostClick;
+    document.getElementById("dd-sh-search-inp").oninput=function(e){
+      state.search=e.target.value||"";
       renderHubBody();
     };
     ov.querySelectorAll("[data-dd-sh-tab]").forEach(function(b){
       b.onclick=function(){
         state.tab=b.getAttribute("data-dd-sh-tab");
-        state.showForm=false;state.uploadedFile=null;
+        state.showForm=false;state.uploadedFile=null;state.previewUrl=null;
         openHub(state.tab);
       };
     });
@@ -2263,14 +2548,22 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
     fetchPosts();
   }
 
+  document.addEventListener("keydown",function(e){
+    if(e.key==="Escape"){
+      ["dd-sh-auth-modal","dd-sh-account-modal","dd-sh-confirm"].forEach(function(id){
+        var el=document.getElementById(id);if(el)el.remove();
+      });
+    }
+  });
+
   window.__openStudentHub=openHub;
   window.__openStudentHubAdmin=openAdminConsole;
 
   function boot(){
     injectStyles();
     syncPills();
-    var __ddSyncTimer=setInterval(function(){if(document.visibilityState==="visible")syncPills()}, 2500);
-    window.addEventListener("pagehide",function(){clearInterval(__ddSyncTimer)});
+    var __ddSyncTimer=setInterval(function(){if(document.visibilityState==="visible")syncPills()},2500);
+    window.addEventListener("pagehide",function(){clearInterval(__ddSyncTimer);stopSync()});
     window.addEventListener("popstate",function(){
       var h=String(location.hash||"");
       if(h==="#/rooms"||h===""||h==="#/"||h==="#/home"){
@@ -2280,7 +2573,7 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
       }else if(h==="#/student"){
         var ch=document.getElementById("dd-hub-chooser");
         if(ch) ch.remove();
-        openHub(state.tab||"hostel");
+        openHub(state.tab||"roommate");
       }else if(h==="#/housing"){
         var shOv2=document.getElementById("dd-student-hub-overlay");
         if(shOv2){state.open=false;stopSync();shOv2.remove();}
@@ -2292,7 +2585,7 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
     try{savedRoom=localStorage.getItem("dd_active_room_v1")}catch(err){console.warn("[dd] storage:",err)}
     if(savedRoom==="student"){
       try{if(location.hash!=="#/student")history.replaceState({ddRoom:"student"},"","#/student")}catch(err){console.warn("[dd] history:",err)}
-      openHub("hostel");
+      openHub("roommate");
     }else if(savedRoom==="housing"){
       try{if(!location.hash||location.hash==="#/home")history.replaceState({ddRoom:"housing"},"","#/housing")}catch(err){console.warn("[dd] history:",err)}
     }else if(!state.chooserShown){
