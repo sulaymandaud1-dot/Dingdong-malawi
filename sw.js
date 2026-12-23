@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dingdong-mw-v40.67-pending-landlords-list';
+const CACHE_NAME = 'dingdong-mw-v40.68-live-admins-list';
 const CDN_CACHE = 'dingdong-cdn-v1';
 const APP_SHELL = [
   './',

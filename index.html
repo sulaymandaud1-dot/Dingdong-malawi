@@ -1415,5 +1415,133 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
   document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")ping(false)});
 })();
 </script>
+
+<script id="dd-live-admins-panel-loader">
+(function(){
+  if(window.__ddLiveAdminsLoader)return;
+  window.__ddLiveAdminsLoader=true;
+  var MASTER="sulaymandaud1@gmail.com";
+  var busy=false;
+  function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+
+  async function renderPanel(){
+    var st=document.getElementById("dd-team-status");
+    if(!st||!st.parentElement)return;
+    var prof=window.__ddProfileRef;
+    var u=window.__ddAuthUserRef;
+    if(!u||!prof||!prof.is_admin||typeof sb==="undefined"||!sb)return;
+    if(busy)return;
+    busy=true;
+    try{
+      var box=document.getElementById("dd-live-admins-box");
+      if(!box){
+        box=document.createElement("div");
+        box.id="dd-live-admins-box";
+        box.style.cssText="margin-top:8px;padding-top:8px;border-top:1px solid rgba(128,74,138,0.22);display:grid;gap:6px;";
+        st.parentElement.insertBefore(box,st.nextSibling);
+      }
+      var res=await Promise.all([
+        sb.from("admin_delegates").select("*").order("created_at",{ascending:false}),
+        sb.from("profiles").select("id,email,full_name,is_admin,account_type").eq("is_admin",true)
+      ]);
+      var delegates=(res[0]&&Array.isArray(res[0].data))?res[0].data:[];
+      var admins=(res[1]&&Array.isArray(res[1].data))?res[1].data:[];
+
+      // Sync localStorage roster so the existing list stays accurate too
+      if(!res[0].error){
+        try{localStorage.setItem("dd_team_roster_v1",JSON.stringify(delegates.map(function(x){return{email:x.email,role:x.role,ts:Date.parse(x.created_at)||Date.now(),synced:true}})))}catch(e){}
+      }
+
+      var map={};
+      admins.forEach(function(a){
+        var em=String(a.email||"").trim().toLowerCase();
+        if(!em)return;
+        map[em]={email:em,name:a.full_name||em,id:a.id,isAdmin:true,role:(em===MASTER?"MASTER ADMIN":"FULL ADMIN"),delegate:false};
+      });
+      delegates.forEach(function(d){
+        var em=String(d.email||"").trim().toLowerCase();
+        if(!em)return;
+        if(map[em]){
+          map[em].delegate=true;
+          if(em!==MASTER&&d.role)map[em].role=d.role+" (Admin)";
+        }else{
+          map[em]={email:em,name:em,id:null,isAdmin:false,role:d.role||"Delegate",delegate:true};
+        }
+      });
+
+      var rows=Object.values(map).sort(function(a,b){
+        if(a.email===MASTER)return -1;
+        if(b.email===MASTER)return 1;
+        return a.email.localeCompare(b.email);
+      });
+
+      var html='<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">'
+        +'<div style="font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.75;">Current Admins &amp; Delegates ('+rows.length+')</div>'
+        +'<button id="dd-la-refresh" type="button" style="font-size:9.5px;font-weight:800;background:none;border:none;color:#804A8A;cursor:pointer;padding:0;">Refresh</button>'
+        +'</div>';
+
+      if(!rows.length){
+        html+='<div style="font-size:10.5px;opacity:.65;">No admins found.</div>';
+      }else{
+        rows.forEach(function(r){
+          var isMaster=(r.email===MASTER);
+          html+='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:10px;background:rgba(128,74,138,0.08);font-size:10.5px;">'
+            +'<div style="min-width:0;flex:1;">'
+            +  '<div style="font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+esc(r.name||r.email)+'</div>'
+            +  '<div style="opacity:.7;font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+esc(r.email)+' · <strong>'+esc(r.role)+'</strong></div>'
+            +'</div>'
+            +(isMaster
+              ?'<span style="font-size:9px;font-weight:900;padding:3px 7px;border-radius:999px;background:#F59E51;color:#1A0426;flex-shrink:0;">OWNER</span>'
+              :'<button type="button" data-revoke-email="'+esc(r.email)+'" data-revoke-id="'+esc(r.id||"")+'" data-revoke-admin="'+(r.isAdmin?"1":"0")+'" data-revoke-del="'+(r.delegate?"1":"0")+'" style="font-size:10px;font-weight:800;padding:4px 9px;border-radius:999px;border:none;background:rgba(239,68,68,0.16);color:#dc2626;cursor:pointer;flex-shrink:0;">Revoke</button>')
+            +'</div>';
+        });
+      }
+      box.innerHTML=html;
+
+      var rf=document.getElementById("dd-la-refresh");
+      if(rf)rf.onclick=function(){renderPanel()};
+
+      box.querySelectorAll("button[data-revoke-email]").forEach(function(btn){
+        btn.onclick=async function(){
+          var em=btn.getAttribute("data-revoke-email");
+          var uid=btn.getAttribute("data-revoke-id");
+          var isAdm=btn.getAttribute("data-revoke-admin")==="1";
+          var isDel=btn.getAttribute("data-revoke-del")==="1";
+          if(!em||em===MASTER)return;
+          if(!window.confirm("Remove admin access for "+em+"?"))return;
+          btn.disabled=true;btn.textContent="Removing...";
+          var errs=[];
+          if(isDel){
+            try{
+              var r1=await sb.rpc("revoke_delegate_access",{p_email:em});
+              if(r1&&r1.error)errs.push(r1.error.message);
+            }catch(e){errs.push(e&&e.message||"delegate revoke failed")}
+          }
+          if(isAdm&&uid){
+            try{
+              var r2=await sb.from("profiles").update({is_admin:false}).eq("id",uid);
+              if(r2&&r2.error)errs.push(r2.error.message);
+            }catch(e){errs.push(e&&e.message||"profile revoke failed")}
+          }
+          try{
+            var cur=JSON.parse(localStorage.getItem("dd_team_roster_v1")||"[]").filter(function(x){return String(x.email||"").toLowerCase()!==em});
+            localStorage.setItem("dd_team_roster_v1",JSON.stringify(cur));
+          }catch(e){}
+          if(st)st.textContent=errs.length?("Partial/Error: "+errs.join(" | ")):("Revoked admin access for "+em+".");
+          window.__ddNotifyRef&&window.__ddNotifyRef(errs.length?"Revoke issue":"Admin Revoked",errs.length?errs.join(" | "):("Removed admin access for "+em+"."),errs.length?"error":"info",true);
+          window.__ddRefreshBookingsRef&&window.__ddRefreshBookingsRef(u);
+          await renderPanel();
+        };
+      });
+    }catch(e){}
+    finally{busy=false;}
+  }
+
+  setInterval(function(){
+    var st=document.getElementById("dd-team-status");
+    if(st&&!document.getElementById("dd-live-admins-box")){renderPanel();}
+  },1200);
+})();
+</script>
 </body>
 </html>
