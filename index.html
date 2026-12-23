@@ -1563,6 +1563,61 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
   var ALLOWED_IMAGE_MIME = {"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
   var EXT_TO_MIME = {jpg:"image/jpeg",png:"image/png",webp:"image/webp"};
   var UNI_DOMAINS = ["@unima.ac.mw","@luanar.ac.mw","@mubas.ac.mw","@mzuni.ac.mw","@must.ac.mw","@kuhes.ac.mw"];
+  var MALAWI_INSTITUTIONS = [
+    {name:"University of Malawi (UNIMA)",city:"Zomba"},
+    {name:"Malawi College of Health Sciences (MCHS)",city:"Lilongwe"},
+    {name:"Malawi University of Business and Applied Sciences (MUBAS)",city:"Blantyre"},
+    {name:"Lilongwe University of Agriculture and Natural Resources (LUANAR)",city:"Lilongwe"},
+    {name:"Mzuzu University (MZUNI)",city:"Mzuzu"},
+    {name:"Malawi University of Science and Technology (MUST)",city:"Thyolo"},
+    {name:"Kamuzu University of Health Sciences (KUHeS)",city:"Blantyre"},
+    {name:"Catholic University of Malawi (CUNIMA)",city:"Chiradzulu"},
+    {name:"University of Livingstonia (UNILIA)",city:"Rumphi"},
+    {name:"Daeyang University",city:"Lilongwe"},
+    {name:"Malawi Assemblies of God University (MAGU)",city:"Lilongwe"},
+    {name:"DMI-St. John the Baptist University",city:"Mangochi"},
+    {name:"Malawi Adventist University (MAU)",city:"Ntcheu"},
+    {name:"Exploits University",city:"Lilongwe"},
+    {name:"Pentecostal Life University (PLU)",city:"Lilongwe"},
+    {name:"Skyway University",city:"Lilongwe"},
+    {name:"Nkhoma University",city:"Lilongwe"},
+    {name:"Blantyre International University (BIU)",city:"Blantyre"},
+    {name:"University of Blantyre Synod (UBS)",city:"Blantyre"},
+    {name:"Domasi College of Education (DCE)",city:"Zomba"},
+    {name:"Nalikule College of Education",city:"Lilongwe"},
+    {name:"Malawi Institute of Management (MIM)",city:"Lilongwe"},
+    {name:"Malawi College of Accountancy (MCA)",city:"Blantyre"},
+    {name:"ShareWorld Open University",city:"Lilongwe"},
+    {name:"Zomba Theological College",city:"Zomba"},
+    {name:"Lilongwe Technical College",city:"Lilongwe"},
+    {name:"Soche Technical College",city:"Blantyre"},
+    {name:"Mzuzu Technical College",city:"Mzuzu"},
+    {name:"Nasawa Technical College",city:"Zomba"},
+    {name:"Salima Technical College",city:"Salima"},
+    {name:"Livingstonia Technical College",city:"Rumphi"},
+    {name:"St. John of God College of Health Sciences",city:"Mzuzu"},
+    {name:"Ekwendeni College of Health Sciences",city:"Mzimba"},
+    {name:"Holy Family College of Nursing",city:"Phalombe"},
+    {name:"St. Luke's College of Nursing",city:"Zomba"}
+  ];
+  function getDistrictMap(){
+    if(typeof CITY_AREAS!=="undefined"&&CITY_AREAS&&typeof CITY_AREAS==="object") return CITY_AREAS;
+    return {
+      Blantyre:["Chichiri","Chilomoni","Kanjedza","Limbe","Mandala","Namiwawa","Ndirande","Nyambadwe","Soche","Sunnyside","Zingwangwa"],
+      Lilongwe:["Area 18","Area 25","Area 3","Area 47","Area 49 (Gulliver / New Shire)","Biwi","Bunda","City Centre","Falls Estate","Kanengo","Kawale","Likuni"],
+      Zomba:["Bwaila","Chikanda","Chinamwali","Domasi","Matawale","Mpondabwino","Mulunguzi","Naisi","Old Naisi","Sadzi","Three Miles","Town Centre"],
+      Mzuzu:["Chibavi","Chibanja","Katoto","Luwinga","Masasa","Mzuzu University","Nkhorongo","Zolozolo"],
+      Mangochi:["Mangochi Boma","Malindi","Monkey Bay","Namiasi"],
+      Kasungu:["Kasungu Boma","Chulu","Santhe"]
+    };
+  }
+  function getAllDistricts(){return Object.keys(getDistrictMap())}
+  function getAreasForDistrict(d){var m=getDistrictMap();return (d&&m[d])?m[d]:[]}
+  function formatMoneyInput(raw){
+    var digits=String(raw||"").replace(/\D/g,"").replace(/^0+/,"");
+    if(!digits) return "";
+    return digits.replace(/\B(?=(\d{3})+(?!\d))/g,",");
+  }
 
   var state = {
     open:false,
@@ -1762,8 +1817,8 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
     var st=document.createElement("style");
     st.id="dd-sh-styles-v6";
     st.textContent=[
-      ":root{--sh-bg:#F7F3FB;--sh-surface:#FFFFFF;--sh-ink:#1A0426;--sh-muted:#5D476A;--sh-border:rgba(58,3,83,.11);--sh-plum:#3A0353;--sh-plum-mid:#5A1C78;--sh-plum-dark:#180324;--sh-gold:#F7D774;--sh-gold-deep:#E8BE42;--sh-gold-soft:rgba(247,215,116,.18);--sh-gold-ink:#1A0426}",
-      ".dark{--sh-bg:#0D0417;--sh-surface:#1B0C29;--sh-ink:#F7EFFC;--sh-muted:#C9B6D6;--sh-border:rgba(255,255,255,.13)}",
+      ":root{--sh-bg:#F7F3FB;--sh-surface:#FFFFFF;--sh-ink:#1A0426;--sh-muted:#5D476A;--sh-border:rgba(58,3,83,.11);--sh-plum:#3A0353;--sh-price:#3A0353;--sh-plum-mid:#5A1C78;--sh-plum-dark:#180324;--sh-gold:#F7D774;--sh-gold-deep:#E8BE42;--sh-gold-soft:rgba(247,215,116,.18);--sh-gold-ink:#1A0426}",
+      ".dark{--sh-bg:#0D0417;--sh-surface:#1B0C29;--sh-ink:#F7EFFC;--sh-muted:#C9B6D6;--sh-border:rgba(255,255,255,.13);--sh-price:#FCE895}",
       "#dd-hub-switcher-pill,#dd-admin-sh-pill{display:none!important}",
       "@keyframes ddShRise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}",
       "@keyframes ddShSheetUp{from{opacity:0;transform:translateY(100%)}to{opacity:1;transform:translateY(0)}}",
@@ -1838,7 +1893,7 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
       ".dd-sh-fab{position:fixed;right:16px;bottom:80px;z-index:90;min-height:50px;border:none;border-radius:999px;padding:0 20px;font-size:13px;font-weight:900;background:linear-gradient(135deg,#3A0353,#6A2788);color:#fff;box-shadow:0 14px 30px rgba(26,4,38,.34);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:transform .14s ease}",
       ".dd-sh-fab:active{transform:scale(.95)}",
       ".dd-sh-icon-btn:focus-visible,.dd-sh-avatar-btn:focus-visible,.dd-sh-tab:focus-visible,.dd-sh-chip:focus-visible,.dd-sh-btn-gold:focus-visible,.dd-sh-btn-plum:focus-visible,.dd-sh-btn-ghost:focus-visible,.dd-sh-bnav-btn:focus-visible,.dd-sh-fab:focus-visible,.dd-sh-inp:focus-visible,.dd-sh-search:focus-visible,.dd-sh-card-door:focus-visible,.dd-sh-filter-trigger:focus-visible,.dd-sh-campus-card:focus-visible,.dd-sh-stat:focus-visible{outline:3px solid #F7D774;outline-offset:2px}",
-      "@media (max-width:360px){.dd-sh-grid-2,.dd-sh-campus-grid{grid-template-columns:1fr!important}}",
+      ".dd-sh-ac-wrap{position:relative}",".dd-sh-ac-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:120;max-height:210px;overflow-y:auto;background:var(--sh-surface);border:1px solid var(--sh-border);border-radius:14px;box-shadow:0 16px 36px rgba(0,0,0,.32);padding:4px;display:none}",".dd-sh-ac-item{width:100%;text-align:left;border:none;background:transparent;color:var(--sh-ink);padding:9px 11px;border-radius:10px;cursor:pointer;display:flex;flex-direction:column;gap:2px;font-size:12.5px}",".dd-sh-ac-item:hover,.dd-sh-ac-item:focus-visible{background:var(--sh-gold-soft);outline:none}",".dd-sh-bonda-box{padding:10px 11px;border-radius:14px;border:1px solid rgba(232,190,66,.45);background:var(--sh-gold-soft);display:flex;flex-direction:column;gap:8px}",".dd-sh-fab.hidden{display:none!important}","@media (max-width:360px){.dd-sh-grid-2,.dd-sh-campus-grid{grid-template-columns:1fr!important}}",
       "#dd-la-card input:focus-visible,#dd-la-card textarea:focus-visible,#dd-la-close:focus-visible{outline:3px solid #F7D774;outline-offset:2px}",
       "@media print{.dd-sh-bnav,.dd-sh-fab,#dd-sh-toast{display:none!important}#dd-student-hub-overlay{position:static!important;overflow:visible!important}}",
       "@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}"
@@ -2343,6 +2398,23 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
       if(dateTo<dateFrom){showToast("End date must be on or after the start date.",true);return}
       if(dateTo<utcToday){showToast("End date cannot be in the past (UTC).",true);return}
     }
+    var hasBonda=fd.get("has_bonda")==="on";
+    var bondaFrom=String(fd.get("bonda_from")||"").trim();
+    var bondaTo=String(fd.get("bonda_to")||"").trim();
+    var bondaExtra=String(fd.get("bonda_note")||"").trim();
+    if(hasBonda&&bondaFrom&&bondaTo&&bondaTo<bondaFrom){
+      showToast("Bonda end date must be on or after its start date.",true);return;
+    }
+    var bondaSummary="";
+    if(hasBonda){
+      var parts=[];
+      if(bondaFrom||bondaTo) parts.push("Bonda: "+(bondaFrom||"?")+" to "+(bondaTo||"?"));
+      if(bondaExtra) parts.push(bondaExtra);
+      bondaSummary=parts.join(" · ").slice(0,120);
+    }
+    var roomTypeVal=String(fd.get("room_type")||"Single Room");
+    var genderVal=roomTypeVal==="Single Room"?"":String(fd.get("gender_pref")||"Same Gender Only");
+    var billingVal=String(fd.get("billing_period")||(state.tab==="ogula"?"stay":"month"));
     state.posting=true;
     var subBtn=form.querySelector('button[type="submit"]');
     if(subBtn){subBtn.disabled=true;subBtn.textContent="Uploading & Publishing..."}
@@ -2363,14 +2435,14 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
         campus:String(fd.get("campus")||"").trim(),
         title:String(fd.get("title")||"").trim(),
         price_mwk:Math.max(0,Number(String(fd.get("price_mwk")||"0").replace(/\D/g,""))||0),
-        billing_period:state.tab==="ogula"?"stay":"month",
-        gender_pref:String(fd.get("gender_pref")||"Same Gender Only"),
-        room_type:String(fd.get("room_type")||"Single Room"),
+        billing_period:billingVal,
+        gender_pref:genderVal,
+        room_type:roomTypeVal,
         habit:String(fd.get("habit")||""),
         date_from:dateFrom,
         date_to:dateTo,
-        has_bonda:fd.get("has_bonda")==="on",
-        bonda_note:String(fd.get("bonda_note")||"").trim().slice(0,120),
+        has_bonda:hasBonda,
+        bonda_note:bondaSummary,
         whatsapp_phone:"265"+phone,
         about_note:String(fd.get("about_note")||"").trim().slice(0,220),
         photo_url:photoUrl,
@@ -2399,31 +2471,53 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
     var isOgula=state.tab==="ogula";
     var isHostel=state.tab==="hostel";
     var p=getProf()||{};
+    var districts=getAllDistricts();
+    var defaultCity=(state.city&&state.city!=="All"&&districts.indexOf(state.city)!==-1)?state.city:(districts.indexOf("Lilongwe")!==-1?"Lilongwe":districts[0]);
+    var areas=getAreasForDistrict(defaultCity);
     return '<form id="dd-sh-form" class="dd-sh-post" style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px">'
       +'<div style="display:flex;justify-content:space-between;align-items:center">'
       +'  <strong style="font-size:14.5px">'+(isHostel?"List Verified Hostel":isOgula?"Post Ogula Swap":"Post Roommate Profile")+'</strong>'
       +'  <button type="button" id="dd-sh-cancel-form" class="dd-sh-btn-ghost" style="min-width:44px;min-height:44px;padding:4px 14px">Cancel</button>'
       +'</div>'
-      +'<input class="dd-sh-inp" name="title" required maxlength="80" placeholder="'+(isHostel?"Hostel Name (e.g. Chikanda Self-Contained)":isOgula?"Ogula Space (e.g. UNIMA Annex Bedspace)":"Headline (e.g. Quiet CS Student, Matawale)")+'" aria-label="Title">'
-      +'<div class="dd-sh-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
-      +'  <select class="dd-sh-inp" name="city" aria-label="City">'+CITIES.filter(function(c){return c!=="All"}).map(function(c){return '<option value="'+esc(c)+'"'+(state.city===c?' selected':'')+'>'+esc(c)+'</option>'}).join("")+'</select>'
-      +'  <input class="dd-sh-inp" name="area" required placeholder="Area (e.g. Chikanda)" aria-label="Area">'
+      +'<div class="dd-sh-ac-wrap">'
+      +'  <input id="dd-sh-title-inp" class="dd-sh-inp" name="title" autocomplete="off" required maxlength="100" placeholder="'+(isHostel?"College / Hostel Name (e.g. Malawi College of Health Sciences)":isOgula?"Institution / Hostel (e.g. Malawi College of Health Sciences)":"Institution / Headline (e.g. UNIMA — Matawale)")+'" aria-label="Institution or title">'
+      +'  <div id="dd-sh-ac-list" class="dd-sh-ac-list" role="listbox" aria-label="College and university suggestions"></div>'
       +'</div>'
       +'<div class="dd-sh-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
-      +'  <input class="dd-sh-inp" name="campus" required value="'+esc(state.campus||"")+'" placeholder="Campus (e.g. UNIMA)" aria-label="Campus">'
-      +'  <input class="dd-sh-inp" name="price_mwk" inputmode="numeric" placeholder="'+(isOgula?"Total Price (MWK)":"Price / Month (MWK)")+'" aria-label="Price MWK">'
+      +'  <select id="dd-sh-city-sel" class="dd-sh-inp" name="city" aria-label="District">'+districts.map(function(c){return '<option value="'+esc(c)+'"'+(defaultCity===c?' selected':'')+'>'+esc(c)+'</option>'}).join("")+'</select>'
+      +'  <select id="dd-sh-area-sel" class="dd-sh-inp" name="area" required aria-label="Area / Neighbourhood">'+areas.map(function(a){return '<option value="'+esc(a)+'">'+esc(a)+'</option>'}).join("")+'<option value="Other">Other area</option></select>'
       +'</div>'
       +'<div class="dd-sh-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
-      +'  <select class="dd-sh-inp" name="room_type" aria-label="Room type"><option>Single Room</option><option>Shared Room</option><option>Self-Contained</option><option>Bedspace</option></select>'
-      +'  <select class="dd-sh-inp" name="gender_pref" aria-label="Gender preference"><option>Female Only</option><option>Male Only</option><option>Same Gender Only</option><option>Any Gender</option></select>'
+      +'  <select class="dd-sh-inp" name="campus" aria-label="Campus location"><option value="On Campus">On Campus</option><option value="Off Campus">Off Campus</option></select>'
+      +'  <input id="dd-sh-price-inp" class="dd-sh-inp" name="price_mwk" inputmode="numeric" placeholder="Price (e.g. 200,000)" aria-label="Price in MWK">'
       +'</div>'
-      +(isOgula?'<div class="dd-sh-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label style="font-size:11px;font-weight:800">From<input class="dd-sh-inp" style="margin-top:4px" type="date" name="date_from" required></label><label style="font-size:11px;font-weight:800">Until (UTC Auto-Expiry)<input class="dd-sh-inp" style="margin-top:4px" type="date" name="date_to" required></label></div><label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700"><input type="checkbox" name="has_bonda"> Includes Bonda (shared space)</label>':'')
+      +'<select class="dd-sh-inp" name="billing_period" aria-label="Billing period">'
+      +(isOgula
+        ?'<option value="4 months">Per 4 months</option><option value="semester">Per semester</option><option value="stay">Total stay</option><option value="month">Per month</option><option value="2 months">Per 2 months</option><option value="3 months">Per 3 months</option><option value="6 months">Per 6 months</option>'
+        :'<option value="month">Per month</option><option value="2 months">Per 2 months</option><option value="3 months">Per 3 months</option><option value="4 months">Per 4 months</option><option value="6 months">Per 6 months</option><option value="semester">Per semester</option><option value="stay">Total stay</option>')
+      +'</select>'
+      +'<div class="dd-sh-grid-2" id="dd-sh-room-grid" style="display:grid;grid-template-columns:1fr;gap:8px">'
+      +'  <select id="dd-sh-room-type" class="dd-sh-inp" name="room_type" aria-label="Room type"><option value="Single Room">Single Room</option><option value="Shared Room">Shared Room</option><option value="Self-Contained">Self-Contained</option><option value="Bedspace">Bedspace</option></select>'
+      +'  <select id="dd-sh-gender-sel" class="dd-sh-inp" name="gender_pref" aria-label="Gender preference" style="display:none"><option>Female Only</option><option>Male Only</option><option>Same Gender Only</option><option>Any Gender</option></select>'
+      +'</div>'
+      +(isOgula
+        ?'<div class="dd-sh-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label style="font-size:11px;font-weight:800">From<input class="dd-sh-inp" style="margin-top:4px" type="date" name="date_from" required></label><label style="font-size:11px;font-weight:800">Until (UTC Auto-Expiry)<input class="dd-sh-inp" style="margin-top:4px" type="date" name="date_to" required></label></div>'
+         +'<label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;cursor:pointer"><input type="checkbox" id="dd-sh-bonda-chk" name="has_bonda"> Includes Bonda (shared space)</label>'
+         +'<div id="dd-sh-bonda-panel" class="dd-sh-bonda-box" style="display:none">'
+         +'  <div style="font-size:11px;font-weight:900;color:var(--sh-price)">Bonda Period Range</div>'
+         +'  <div class="dd-sh-grid-2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
+         +'    <label style="font-size:11px;font-weight:800">Bonda From<input class="dd-sh-inp" style="margin-top:4px" type="date" name="bonda_from"></label>'
+         +'    <label style="font-size:11px;font-weight:800">Bonda Until<input class="dd-sh-inp" style="margin-top:4px" type="date" name="bonda_to"></label>'
+         +'  </div>'
+         +'  <input class="dd-sh-inp" name="bonda_note" maxlength="80" placeholder="Bonda note (e.g. Share electricity &amp; water)" aria-label="Bonda note">'
+         +'</div>'
+        :'')
       +'<input class="dd-sh-inp" name="display_name" required value="'+esc(p.full_name||"")+'" placeholder="Your Display Name" aria-label="Display name">'
       +'<input class="dd-sh-inp" name="whatsapp_phone" required inputmode="numeric" placeholder="9 Malawi WhatsApp digits (e.g. 999123456)" aria-label="WhatsApp phone">'
       +(isHostel?'':'<input class="dd-sh-inp" name="private_student_id" maxlength="60" placeholder="Student ID / Reg # (private — Admin only)" aria-label="Private student ID">')
       +'<label class="dd-sh-dropzone" id="dd-sh-dropzone">'
       +'  <input type="file" id="dd-sh-photo-file" accept="image/jpeg,image/png,image/webp" style="display:none">'
-      +(state.previewUrl?'<img src="'+esc(state.previewUrl)+'" alt="Selected preview" style="width:100%;max-height:160px;object-fit:cover;border-radius:12px"><span style="font-size:11px;font-weight:800;color:#B48A18">Tap to replace photo</span>':'<span style="font-size:13px;font-weight:900">Tap to add photo from phone</span><span style="font-size:11px;color:var(--sh-muted)">JPG, PNG, or WebP — auto-compressed</span>')
+      +(state.previewUrl?'<img src="'+esc(state.previewUrl)+'" alt="Selected preview" style="width:100%;max-height:160px;object-fit:cover;border-radius:12px"><span style="font-size:11px;font-weight:800;color:#FCE895">Tap to replace photo</span>':'<span style="font-size:13px;font-weight:900">Tap to add photo from phone</span><span style="font-size:11px;color:var(--sh-muted)">JPG, PNG, or WebP — auto-compressed</span>')
       +'</label>'
       +'<textarea class="dd-sh-inp" name="about_note" rows="3" maxlength="220" placeholder="Safety &amp; key details (water, power, gate lock, study habits)"></textarea>'
       +'<button type="submit" class="dd-sh-btn-plum">Publish Live</button>'
@@ -2444,17 +2538,17 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
       +'    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px">'
       +'      <span class="dd-sh-badge '+(isVerified?"dd-sh-badge-ok":"dd-sh-badge-wait")+'">'+(isVerified?"Verified Student":"Pending Check")+'</span>'
       +(p.gender_pref?'<span class="dd-sh-badge" style="background:rgba(58,3,83,.08);color:var(--sh-ink)">'+esc(p.gender_pref)+'</span>':'')
-      +(left!==null?'<span class="dd-sh-badge '+(left<=3?"dd-sh-badge-exp":"dd-sh-badge-wait")+'">'+(left>0?(left+"d left"):"Expiring")+'</span>':'')
+      +(left!==null?'<span class="dd-sh-badge '+(left<=3?"dd-sh-badge-exp":"dd-sh-badge-wait")+'">'+(left>0?(left+"d left"):"Expiring")+'</span>':'')+(p.has_bonda?'<span class="dd-sh-badge dd-sh-badge-ok">Bonda</span>':'')
       +'    </div>'
       +'    <h3 style="margin:0;font-size:15.5px;font-weight:900;line-height:1.25">'+esc(p.title)+'</h3>'
       +'    <div style="font-size:12px;color:var(--sh-muted);margin-top:3px">'+esc(p.campus)+' \u00B7 '+esc(p.area)+', '+esc(p.city)+'</div>'
       +'  </div>'
       +'  <div style="text-align:right;flex:0 0 auto">'
-      +'    <div style="font-size:13.5px;font-weight:900;color:var(--sh-plum)">'+esc(fmtMwk(p.price_mwk))+'</div>'
+      +'    <div style="font-size:13.5px;font-weight:900;color:var(--sh-price)">'+esc(fmtMwk(p.price_mwk))+'</div>'
       +'    <div style="font-size:10.5px;color:var(--sh-muted)">'+esc(p.billing_period||"month")+'</div>'
       +'  </div>'
       +'</div>'
-      +(p.about_note?'<p style="font-size:12.5px;line-height:1.45;margin:8px 0 0;color:var(--sh-ink)">'+esc(p.about_note)+'</p>':'')
+      +(p.has_bonda&&p.bonda_note?'<div style="font-size:11.5px;font-weight:700;color:var(--sh-price);margin-top:6px">'+esc(p.bonda_note)+'</div>':'')+(p.about_note?'<p style="font-size:12.5px;line-height:1.45;margin:8px 0 0;color:var(--sh-ink)">'+esc(p.about_note)+'</p>':'')
       +'<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">'
       +(cleanPhone?'<a href="https://wa.me/'+esc(cleanPhone)+'?text='+encodeURIComponent("Hi "+p.display_name+", I saw your "+p.post_type+" post on DingDong Student Hub: "+p.title)+'" target="_blank" rel="noopener noreferrer" class="dd-sh-btn-gold" style="flex:1;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center">Message on WhatsApp</a>':'<button type="button" data-dd-sh-signin="1" class="dd-sh-btn-gold" style="flex:1">Sign in to view WhatsApp</button>')
       +(canManage?'<button type="button" data-dd-sh-taken="'+esc(p.id)+'" class="dd-sh-btn-ghost">Taken</button><button type="button" data-dd-sh-del="'+esc(p.id)+'" class="dd-sh-btn-danger">Delete</button>':'')
@@ -2463,6 +2557,8 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
   }
 
   function renderHubBody(){
+    var fabEl=document.getElementById("dd-sh-fab");
+    if(fabEl) fabEl.classList.toggle("hidden", !!state.showForm);
     var body=document.getElementById("dd-sh-body");
     if(!body)return;
     var q=state.search.trim().toLowerCase();
@@ -2503,7 +2599,77 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
     var emptyCta=document.getElementById("dd-sh-empty-cta");
     if(emptyCta) emptyCta.onclick=handlePostClick;
     var form=document.getElementById("dd-sh-form");
-    if(form) form.onsubmit=submitPost;
+    if(form){
+      form.onsubmit=submitPost;
+      // 1) District -> Area dynamic dropdown (reuses global CITY_AREAS)
+      var citySel=document.getElementById("dd-sh-city-sel");
+      var areaSel=document.getElementById("dd-sh-area-sel");
+      if(citySel&&areaSel){
+        citySel.onchange=function(){
+          var list=getAreasForDistrict(citySel.value);
+          areaSel.innerHTML=list.map(function(a){return '<option value="'+esc(a)+'">'+esc(a)+'</option>'}).join("")+'<option value="Other">Other area</option>';
+        };
+      }
+      // 2) Institution live autocomplete (public & private Malawi colleges/universities)
+      var titleInp=document.getElementById("dd-sh-title-inp");
+      var acList=document.getElementById("dd-sh-ac-list");
+      if(titleInp&&acList){
+        function hideAc(){acList.style.display="none"}
+        titleInp.oninput=function(){
+          var q=String(titleInp.value||"").trim().toLowerCase();
+          if(q.length<2){hideAc();return}
+          var matches=MALAWI_INSTITUTIONS.filter(function(i){return i.name.toLowerCase().indexOf(q)!==-1}).slice(0,6);
+          if(!matches.length){hideAc();return}
+          acList.innerHTML=matches.map(function(i){
+            return '<button type="button" class="dd-sh-ac-item" data-inst="'+esc(i.name)+'" data-city="'+esc(i.city)+'">'
+              +'<strong>'+esc(i.name)+'</strong>'
+              +'<span style="font-size:10.5px;color:var(--sh-muted)">'+esc(i.city)+'</span></button>';
+          }).join("");
+          acList.style.display="block";
+          acList.querySelectorAll(".dd-sh-ac-item").forEach(function(btn){
+            btn.onmousedown=function(ev){
+              ev.preventDefault();
+              titleInp.value=btn.getAttribute("data-inst");
+              var dc=btn.getAttribute("data-city");
+              if(dc&&citySel&&getAllDistricts().indexOf(dc)!==-1){
+                citySel.value=dc;
+                var evCh=new Event("change");
+                citySel.dispatchEvent(evCh);
+              }
+              hideAc();
+            };
+          });
+        };
+        titleInp.onblur=function(){setTimeout(hideAc,140)};
+      }
+      // 3) Live comma money formatting & strip leading zeros
+      var priceInp=document.getElementById("dd-sh-price-inp");
+      if(priceInp){
+        priceInp.oninput=function(){
+          var formatted=formatMoneyInput(priceInp.value);
+          if(priceInp.value!==formatted) priceInp.value=formatted;
+        };
+      }
+      // 4) Hide gender dropdown when Single Room is selected
+      var roomSel=document.getElementById("dd-sh-room-type");
+      var genderSel=document.getElementById("dd-sh-gender-sel");
+      var roomGrid=document.getElementById("dd-sh-room-grid");
+      function syncRoomGender(){
+        if(!roomSel||!genderSel||!roomGrid)return;
+        var isSingle=roomSel.value==="Single Room";
+        genderSel.style.display=isSingle?"none":"block";
+        roomGrid.style.gridTemplateColumns=isSingle?"1fr":"1fr 1fr";
+      }
+      if(roomSel){roomSel.onchange=syncRoomGender;syncRoomGender();}
+      // 5) Bonda checkbox toggles Bonda period range panel
+      var bondaChk=document.getElementById("dd-sh-bonda-chk");
+      var bondaPanel=document.getElementById("dd-sh-bonda-panel");
+      if(bondaChk&&bondaPanel){
+        bondaChk.onchange=function(){
+          bondaPanel.style.display=bondaChk.checked?"flex":"none";
+        };
+      }
+    }
     var pf=document.getElementById("dd-sh-photo-file");
     if(pf) pf.onchange=function(e){
       var f=e.target.files&&e.target.files[0];
@@ -2638,7 +2804,7 @@ function AdminAuditPanel({authUser:authU,darkMode:dk,pushNotif:notify}){const is
       +'</div>'
       +'<div class="dd-sh-toolbar">'
       +'  <button type="button" id="dd-sh-filter-btn" class="dd-sh-filter-trigger" aria-haspopup="dialog" aria-label="Open campus and filter picker">'
-      +'    <span style="display:flex;align-items:center;gap:7px;min-width:0;overflow:hidden"><span style="color:var(--sh-plum);display:flex">'+svgIcon("pin",16)+'</span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(fltLabel)+'</span></span>'
+      +'    <span style="display:flex;align-items:center;gap:7px;min-width:0;overflow:hidden"><span style="color:var(--sh-price);display:flex">'+svgIcon("pin",16)+'</span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(fltLabel)+'</span></span>'
       +'    <span style="display:flex;align-items:center;gap:6px;flex:0 0 auto">'+(fltCnt>0?'<span class="dd-sh-filter-badge">'+fltCnt+'</span>':'')+'<span style="color:var(--sh-muted);display:flex">'+svgIcon("sliders",16)+'</span></span>'
       +'  </button>'
       +'</div>'
