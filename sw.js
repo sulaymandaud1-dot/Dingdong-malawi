@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dingdong-mw-v40.70-student-hub-hardened';
+const CACHE_NAME = 'dingdong-mw-v40.72-audit-fixes';
 const CDN_CACHE = 'dingdong-cdn-v1';
 const APP_SHELL = [
   './',
@@ -87,7 +87,7 @@ self.addEventListener('fetch', (event) => {
           }
           return fetch(req).then((res) => {
             if (res && (res.status === 200 || res.type === 'opaque')) {
-              cache.put(req, res.clone()).catch(() => {});
+              cache.put(req, res.clone()).catch((err) => console.warn('[dd-sw] cdn cache put:', err));
             }
             event.waitUntil(notifyProgress(req.url, false));
             return res;
@@ -105,7 +105,7 @@ self.addEventListener('fetch', (event) => {
         fetch(req, { cache: 'no-store' })
           .then((res) => {
             if (res && res.status === 200) {
-              cache.put('./index.html', res.clone()).catch(() => {});
+              cache.put('./index.html', res.clone()).catch((err) => console.warn('[dd-sw] index cache put:', err));
             }
             event.waitUntil(notifyProgress('./index.html', false));
             return res;
@@ -130,7 +130,7 @@ self.addEventListener('fetch', (event) => {
       }
       return fetch(req).then((res) => {
         if (res && res.status === 200) {
-          caches.open(CACHE_NAME).then((c) => c.put(req, res.clone())).catch(() => {});
+          caches.open(CACHE_NAME).then((c) => c.put(req, res.clone())).catch((err) => console.warn('[dd-sw] asset cache put:', err));
         }
         event.waitUntil(notifyProgress(req.url, false));
         return res;
