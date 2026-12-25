@@ -1,21 +1,16 @@
-const CACHE_NAME = 'dingdong-mw-v40.79-bonda-allschools';
-const CDN_CACHE = 'dingdong-cdn-v1';
+// DingDong Malawi Service Worker v40.80 — P0/P1 audit fixes, parallel shell cache & real offline fallbacks
+const CACHE_NAME = 'dingdong-mw-v40.80-audit-fixes';
 const APP_SHELL = [
   './',
   './index.html',
-  './welcome-poster.jpg',
-  './manifest.json?v=4041',
-  './icon-192.png?v=4041',
-  './icon-512.png?v=4041',
-  './icon-monochrome-512.png?v=4041',
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png',
   './badge-96.png',
-  './apple-touch-icon.png?v=4041',
-  './favicon-32x32.png?v=4041',
-  './favicon.ico?v=4041',
-  './og-image.png',
-  './dingo-mascot.png',
-  './dingo-splash.png'
+  './apple-touch-icon.png',
+  './dingo-mascot.png'
 ];
+const CDN_CACHE = 'dingdong-cdn-v1';
 const CDN_HOSTS = [
   'cdn.tailwindcss.com',
   'cdn.jsdelivr.net',
@@ -23,45 +18,53 @@ const CDN_HOSTS = [
   'fonts.gstatic.com'
 ];
 
-// Broadcast live asset progress to any open page showing the fluid bubble loader
-async function notifyProgress(urlStr, fromCache) {
+function offlineResponse(isNav) {
+  if (isNav) {
+    return new Response(
+      '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline — DingDong Malawi</title><style>body{margin:0;min-height:100svh;display:flex;align-items:center;justify-content:center;background:#1B0B24;color:#F6F2EB;font-family:system-ui,sans-serif;text-align:center;padding:24px}button{margin-top:16px;padding:12px 24px;border:0;border-radius:999px;background:#E2B24C;color:#1B0B24;font-weight:800;font-size:14px;cursor:pointer}</style></head><body><div><h2>You appear to be offline</h2><p style="opacity:.8">Check your data connection and tap below to reload DingDong Malawi.</p><button onclick="location.reload()">Try Again</button></div></body></html>',
+      { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+    );
+  }
+  return new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+}
+
+function safeSameOriginUrl(raw) {
   try {
-    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const parsed = new URL(urlStr, self.location.origin);
-    const shortName = parsed.pathname.split('/').filter(Boolean).pop() || parsed.hostname;
-    for (const client of clients) {
-      client.postMessage({
-        type: 'DD_NET_PROGRESS',
-        url: urlStr,
-        shortName,
-        fromCache: Boolean(fromCache)
-      });
+    const resolved = new URL(raw || './', self.location.origin);
+    if (resolved.origin === self.location.origin && (resolved.protocol === 'https:' || resolved.protocol === 'http:')) {
+      return resolved.href;
     }
   } catch {}
+  return new URL('./', self.location.origin).href;
 }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(async (cache) => {
-      for (const item of APP_SHELL) {
-        try {
-          await cache.add(item);
-          await notifyProgress(item, false);
-        } catch {}
-      }
-    })
-  );
   self.skipWaiting();
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.allSettled(
+        APP_SHELL.map((item) =>
+          fetch(item, { cache: 'no-store' })
+            .then((res) => (res && res.ok ? cache.put(item, res) : null))
+            .catch(() => null)
+        )
+      )
+    )
+  );
 });
 
 self.addEventListener('activate', (event) => {
-  const keep = new Set([CACHE_NAME, CDN_CACHE]);
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => !keep.has(k)).map((k) => caches.delete(k)))
-    )
+    caches.keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k !== CACHE_NAME && k !== CDN_CACHE)
+            .map((k) => caches.delete(k))
+        )
+      )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
@@ -69,52 +72,42 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Always keep live APIs, Supabase & Cloudflare Turnstile fresh (never cache bot checks)
-  if (
-    url.pathname.startsWith('/api/') ||
-    url.hostname.includes('supabase.co') ||
-    url.hostname.includes('challenges.cloudflare.com')
-  ) return;
+  // Never intercept live Supabase API, storage, or auth calls
+  if (url.hostname.includes('supabase.co') || url.hostname.includes('cloudflare.com')) return;
 
-  // Cache-first for heavy immutable CDN libraries & fonts
+  // Cache-first for pinned CDNs and fonts
   if (CDN_HOSTS.some((h) => url.hostname === h)) {
     event.respondWith(
       caches.open(CDN_CACHE).then((cache) =>
         cache.match(req).then((cached) => {
-          if (cached) {
-            event.waitUntil(notifyProgress(req.url, true));
-            return cached;
-          }
-          return fetch(req).then((res) => {
-            if (res && (res.status === 200 || res.type === 'opaque')) {
-              cache.put(req, res.clone()).catch((err) => console.warn('[dd-sw] cdn cache put:', err));
-            }
-            event.waitUntil(notifyProgress(req.url, false));
-            return res;
-          });
+          if (cached) return cached;
+          return fetch(req)
+            .then((res) => {
+              if (res && (res.status === 200 || res.type === 'opaque')) {
+                cache.put(req, res.clone()).catch(() => {});
+              }
+              return res;
+            })
+            .catch(() => offlineResponse(false));
         })
       )
     );
     return;
   }
 
-  // Network-first for index.html so updates always load immediately (offline fallback to cache)
+  // Network-first for index.html so updates load immediately (real offline fallback)
   if (req.mode === 'navigate' || url.pathname.endsWith('index.html')) {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
         fetch(req, { cache: 'no-store' })
           .then((res) => {
             if (res && res.status === 200) {
-              cache.put('./index.html', res.clone()).catch((err) => console.warn('[dd-sw] index cache put:', err));
+              cache.put('./index.html', res.clone()).catch(() => {});
             }
-            event.waitUntil(notifyProgress('./index.html', false));
             return res;
           })
           .catch(() =>
-            cache.match('./index.html').then((cached) => {
-              if (cached) event.waitUntil(notifyProgress('./index.html', true));
-              return cached;
-            })
+            cache.match('./index.html').then((cached) => cached || offlineResponse(true))
           )
       )
     );
@@ -124,17 +117,15 @@ self.addEventListener('fetch', (event) => {
   // Cache-first for icons, manifest, and local static files
   event.respondWith(
     caches.match(req).then((cached) => {
-      if (cached) {
-        event.waitUntil(notifyProgress(req.url, true));
-        return cached;
-      }
-      return fetch(req).then((res) => {
-        if (res && res.status === 200) {
-          caches.open(CACHE_NAME).then((c) => c.put(req, res.clone())).catch((err) => console.warn('[dd-sw] asset cache put:', err));
-        }
-        event.waitUntil(notifyProgress(req.url, false));
-        return res;
-      }).catch(() => cached);
+      if (cached) return cached;
+      return fetch(req)
+        .then((res) => {
+          if (res && res.status === 200) {
+            caches.open(CACHE_NAME).then((c) => c.put(req, res.clone())).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => offlineResponse(false));
     })
   );
 });
@@ -152,14 +143,14 @@ self.addEventListener('push', (event) => {
       icon: './icon-192.png?v=4041',
       badge: './badge-96.png',
       tag: data.tag || 'dingdong-update',
-      data: { url: data.url || './' }
+      data: { url: safeSameOriginUrl(data.url) }
     })
   );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || './';
+  const targetUrl = safeSameOriginUrl(event.notification.data && event.notification.data.url);
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       for (const client of list) {
