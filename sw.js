@@ -1,5 +1,5 @@
 // DingDong Malawi Service Worker v40.80 — P0/P1 audit fixes, parallel shell cache & real offline fallbacks
-const CACHE_NAME = 'dingdong-mw-v40.80-audit-fixes';
+const CACHE_NAME = 'dingdong-mw-v40.81-clean-auth';
 const APP_SHELL = [
   './',
   './index.html',
